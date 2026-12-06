@@ -6,6 +6,8 @@ Langfuse observability extension for **[OMP](https://omp.sh)** (oh-my-pi), the P
 
 > Part of the [Langfuse plugin family](https://github.com/nathanpt/langfuse-plugins) — one tracing plugin per coding agent, sharing one set of conventions.
 
+## What it is
+
 Sends one complete **Langfuse trace per OMP agent run**:
 
 - a root **agent** observation for the user prompt and final assistant response
@@ -20,38 +22,6 @@ history.
 > paid models (via the OMP catalog) and for subscription models (researched rates), and subagent
 > traces named, grouped, and linked to their parent session. npm publish is
 > not supported by OMP's install surface, so Git is the distribution path.
-
----
-
-## Compatibility
-
-- **OMP peer range:** `@oh-my-pi/pi-coding-agent >=16.0.0`. The SDK is imported for **types only**
-  (`import type { ExtensionAPI }`) and the runtime bundle ships no `@oh-my-pi` code — the SDK always
-  comes from the OMP binary. The range describes which OMP versions expose the hooks this extension
-  subscribes to, not a bundled dependency.
-- **Typechecked against OMP 19.0.0** (`devDependencies`). All 18 lifecycle events the extension uses
-  still exist in 19.0.0; the 19.0.0 breaking changes are in SDK entry points this extension never
-  calls (`createAgentSession`, `session.handoff`, hint-compression).
-- **Runtime-verified on OMP 18.22.2** (`omp -e ./dist/index.js -p "…"`).
-- **`@types/node` is a direct devDependency.** It previously resolved transitively through
-  `protobufjs`, so any dependency reshuffle broke `npm run typecheck` on `node:*` modules and
-  `process`.
-- **`@langfuse/*` is pinned at 5.9.1 by `package-lock.json`**, even though `package.json` says
-  `^5.3.0`. A 5.10.x client speaks a newer ingestion dialect and fails against older self-hosted
-  Langfuse servers (observed: media upload `HTTP 405`). Install with the lock (`npm ci`) and do not
-  bump the client unless your Langfuse server is current.
-
----
-
-## Why self-computed cost?
-
-OMP's host-reported `usage.cost` is computed from the model registry's rates, which are **zeroed for
-subscription / free-tier models** (e.g. `glm-5.2` returns `cost.total = 0`). So omp-langfuse never
-trusts host cost: cost is always recomputed from the populated token counts
-(`usage.{input,output,cacheRead,cacheWrite}`) × a resolved per-token price. See
-[`src/pricing.ts`](./src/pricing.ts).
-
----
 
 ## Install
 
@@ -104,17 +74,6 @@ For development / one-shot runs without installing:
 omp -e ./dist/index.js -p "your prompt"
 ```
 
-### Dev workflow
-
-```bash
-npm run typecheck    # tsc --noEmit against OMP types
-npm test             # unit tests
-npm run build        # esbuild bundle -> dist/index.js (committed for installs)
-omp -e ./dist/index.js -p "..."   # one-shot run against a live OMP
-```
-
----
-
 ## Configure
 
 Credentials are resolved in this order:
@@ -147,27 +106,73 @@ prompts for your keys. In headless mode, set the env vars or write the file by h
 The default host is `https://cloud.langfuse.com`. For self-hosted Langfuse, set `host` to your
 instance URL.
 
----
+## What gets traced
 
-## Slash commands
+| Observation | Type | One per | Notes |
+| --- | --- | --- | --- |
+| `omp-agent` | agent | agent run | Root. Input = user prompt; output = final assistant response. Trace name is also `omp-agent`. |
+| `llm-generation` | generation | provider request | Usage + self-computed cost. |
+| `turn` | span | agent turn | Wraps the generations and tool calls within a turn. |
+| *(tool name)* | tool | tool call | Marked `level=ERROR` / `isError=true` on failure (including non-zero bash exits). |
+| `session_compact` | span | context compaction | Recorded when the context window is compacted. |
 
-OMP exposes these as `/langfuse-*` commands:
+**Trace name** is `omp-agent` (also the name of the root agent observation).
 
-| Command | Description |
-| --- | --- |
-| `/langfuse-setup` | Prompt for API keys and save them to the config file. |
-| `/langfuse-status` | Show configuration source, host, masked public key, privacy preset, capture flags, pricing-override count, active-run state, and last runtime error. |
-| `/langfuse-test` | Send a test trace to Langfuse to verify connectivity and ingestion. |
-| `/langfuse-privacy [preset=...]` | View or set the privacy preset (`metadata-only`, `prompts-only`, `conversations`, `full-debug`). |
+**Trace-level scores** (attached to the trace at `agent_end`):
 
-`/langfuse-privacy` examples:
-- `/langfuse-privacy` — show current preset (or pick from a menu in UI mode)
-- `/langfuse-privacy preset=conversations`
-- `/langfuse-privacy conversations`
+- `tool_call_count`
+- `turn_count`
+- `total_tool_errors`
+- `tool_success_rate` (0–1)
+- `session_had_errors` (0/1)
 
----
+### Source / git metadata
 
-## Privacy presets
+The root agent observation records repo context so you can slice traces by project in Langfuse:
+
+- `source_type` (`git-repo` or `non-git`), `git_branch`, `git_commit`
+- `git_remote_host`, `git_remote_path`, `repo_identity` (`owner/name`), `repo_owner`, `repo_name`
+- `repo_root_name`
+
+You can override or add fields by dropping a `.omp-langfuse.metadata.json` file at the repo root (or
+any directory up to the git root). Recognized keys: `repo_identity`, `repo_owner`, `repo_name`,
+`source_type`, `service_name`, `project_slug`, `environment`, `observability_owner`.
+
+## Cost
+
+OMP's host-reported `usage.cost` is computed from the model registry's rates, which are **zeroed for
+subscription / free-tier models** (e.g. `glm-5.2` returns `cost.total = 0`). So omp-langfuse never
+trusts host cost: cost is always recomputed from the populated token counts
+(`usage.{input,output,cacheRead,cacheWrite}`) × a resolved per-token price. See
+[`src/pricing.ts`](./src/pricing.ts).
+
+omp-langfuse resolves a per-token price per message with this precedence (first match wins):
+
+1. **user config override** (exact model id, case-insensitive) — `config.pricing`
+2. **bundled table** (exact id) — subscription/free-tier models the catalog zeroes
+3. **bundled table** (longest family prefix)
+4. **catalog rate** (`ctx.model.cost` from `@oh-my-pi/pi-catalog`, already $/Mtok) —
+   authoritative for paid models; used directly with no conversion
+5. none → cost is omitted, and a one-time warning is emitted per model
+
+Paid models (OpenAI, Anthropic, Google, DeepSeek, …) are priced automatically from the OMP model
+catalog at runtime — no bundled entries needed for them. The bundled table only covers models the
+catalog deliberately zeroes because they're billed via subscription (e.g. **Zhipu GLM-5.x**); those
+rates are researched from the provider's API listings. Rates are USD per 1,000,000 tokens.
+
+```jsonc
+{
+  "pricing": {
+    "glm-5.2":  { "input": 1.4, "output": 4.4, "cacheRead": 0.26 },
+    "my-model": { "input": 1.0, "output": 3.0 }
+  }
+}
+```
+
+`cacheWrite` is optional and defaults to `0` (populated mainly for Anthropic). Pricing drifts over
+time — for subscription models whose bundled rate falls out of date, override via `config.pricing`.
+
+## Privacy
 
 Controls what gets captured into Langfuse. Defaults to `full-debug` when no preset is set.
 
@@ -203,73 +208,39 @@ Regardless of preset, all payloads are run through a redactor that scrubs:
 Payloads are also size-limited (strings to 12 KB, tool payloads to 24 KB, depth 6, arrays 50 items,
 objects 80 keys).
 
----
+## Commands
 
-## Pricing
+OMP exposes these as `/langfuse-*` commands:
 
-omp-langfuse resolves a per-token price per message with this precedence (first match wins):
+| Command | Description |
+| --- | --- |
+| `/langfuse-setup` | Prompt for API keys and save them to the config file. |
+| `/langfuse-status` | Show configuration source, host, masked public key, privacy preset, capture flags, pricing-override count, active-run state, and last runtime error. |
+| `/langfuse-test` | Send a test trace to Langfuse to verify connectivity and ingestion. |
+| `/langfuse-privacy [preset=...]` | View or set the privacy preset (`metadata-only`, `prompts-only`, `conversations`, `full-debug`). |
 
-1. **user config override** (exact model id, case-insensitive) — `config.pricing`
-2. **bundled table** (exact id) — subscription/free-tier models the catalog zeroes
-3. **bundled table** (longest family prefix)
-4. **catalog rate** (`ctx.model.cost` from `@oh-my-pi/pi-catalog`, already $/Mtok) —
-   authoritative for paid models; used directly with no conversion
-5. none → cost is omitted, and a one-time warning is emitted per model
+`/langfuse-privacy` examples:
+- `/langfuse-privacy` — show current preset (or pick from a menu in UI mode)
+- `/langfuse-privacy preset=conversations`
+- `/langfuse-privacy conversations`
 
-Paid models (OpenAI, Anthropic, Google, DeepSeek, …) are priced automatically from the OMP model
-catalog at runtime — no bundled entries needed for them. The bundled table only covers models the
-catalog deliberately zeroes because they're billed via subscription (e.g. **Zhipu GLM-5.x**); those
-rates are researched from the provider's API listings. Rates are USD per 1,000,000 tokens.
+## Compatibility
 
-```jsonc
-{
-  "pricing": {
-    "glm-5.2":  { "input": 1.4, "output": 4.4, "cacheRead": 0.26 },
-    "my-model": { "input": 1.0, "output": 3.0 }
-  }
-}
-```
-
-`cacheWrite` is optional and defaults to `0` (populated mainly for Anthropic). Pricing drifts over
-time — for subscription models whose bundled rate falls out of date, override via `config.pricing`.
-
----
-
-## Source / git metadata
-
-The root agent observation records repo context so you can slice traces by project in Langfuse:
-
-- `source_type` (`git-repo` or `non-git`), `git_branch`, `git_commit`
-- `git_remote_host`, `git_remote_path`, `repo_identity` (`owner/name`), `repo_owner`, `repo_name`
-- `repo_root_name`
-
-You can override or add fields by dropping a `.omp-langfuse.metadata.json` file at the repo root (or
-any directory up to the git root). Recognized keys: `repo_identity`, `repo_owner`, `repo_name`,
-`source_type`, `service_name`, `project_slug`, `environment`, `observability_owner`.
-
----
-
-## Trace model
-
-| Observation | Type | One per | Notes |
-| --- | --- | --- | --- |
-| `omp-agent` | agent | agent run | Root. Input = user prompt; output = final assistant response. Trace name is also `omp-agent`. |
-| `llm-generation` | generation | provider request | Usage + self-computed cost. |
-| `turn` | span | agent turn | Wraps the generations and tool calls within a turn. |
-| *(tool name)* | tool | tool call | Marked `level=ERROR` / `isError=true` on failure (including non-zero bash exits). |
-| `session_compact` | span | context compaction | Recorded when the context window is compacted. |
-
-**Trace name** is `omp-agent` (also the name of the root agent observation).
-
-**Trace-level scores** (attached to the trace at `agent_end`):
-
-- `tool_call_count`
-- `turn_count`
-- `total_tool_errors`
-- `tool_success_rate` (0–1)
-- `session_had_errors` (0/1)
-
----
+- **OMP peer range:** `@oh-my-pi/pi-coding-agent >=16.0.0`. The SDK is imported for **types only**
+  (`import type { ExtensionAPI }`) and the runtime bundle ships no `@oh-my-pi` code — the SDK always
+  comes from the OMP binary. The range describes which OMP versions expose the hooks this extension
+  subscribes to, not a bundled dependency.
+- **Typechecked against OMP 19.0.0** (`devDependencies`). All 18 lifecycle events the extension uses
+  still exist in 19.0.0; the 19.0.0 breaking changes are in SDK entry points this extension never
+  calls (`createAgentSession`, `session.handoff`, hint-compression).
+- **Runtime-verified on OMP 18.22.2** (`omp -e ./dist/index.js -p "…"`).
+- **`@types/node` is a direct devDependency.** It previously resolved transitively through
+  `protobufjs`, so any dependency reshuffle broke `npm run typecheck` on `node:*` modules and
+  `process`.
+- **`@langfuse/*` is pinned at 5.9.1 by `package-lock.json`**, even though `package.json` says
+  `^5.3.0`. A 5.10.x client speaks a newer ingestion dialect and fails against older self-hosted
+  Langfuse servers (observed: media upload `HTTP 405`). Install with the lock (`npm ci`) and do not
+  bump the client unless your Langfuse server is current.
 
 ## Troubleshooting
 
@@ -294,9 +265,14 @@ any directory up to the git root). Recognized keys: `repo_identity`, `repo_owner
 **"Waiting for first-run setup"**
 - No config file and no `LANGFUSE_*` env vars. Run `/langfuse-setup` (UI mode) or set the env vars.
 
----
+## Development
 
-## What's in the box
+```bash
+npm run typecheck    # tsc --noEmit against OMP types
+npm test             # unit tests
+npm run build        # esbuild bundle -> dist/index.js (committed for installs)
+omp -e ./dist/index.js -p "..."   # one-shot run against a live OMP
+```
 
 ```
 index.ts                  extension entry: lifecycle subscriptions + command registration
@@ -317,8 +293,6 @@ CHANGELOG.md              release history (source of truth for release notes)
 AGENTS.md                 operating manual for agents + the release workflow
 .github/workflows/ci.yml  CI: typecheck + test + build; releases on tag
 ```
-
----
 
 ## License
 
