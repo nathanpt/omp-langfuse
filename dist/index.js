@@ -36637,10 +36637,12 @@ async function index_default(pi) {
   if (!state.config) {
     state.config = loadConfig();
   }
-  if (state.config) {
-    console.log("\u{1F4CA} Langfuse: Tracing enabled \u2192", state.config.host);
-  } else {
-    console.log("\u{1F4CA} Langfuse: Waiting for first-run setup");
+  if (process.stdout.isTTY) {
+    if (state.config) {
+      console.log("\u{1F4CA} Langfuse: Tracing enabled \u2192", state.config.host);
+    } else {
+      console.log("\u{1F4CA} Langfuse: Waiting for first-run setup");
+    }
   }
   pi.registerCommand("langfuse-setup", {
     description: "Configure Langfuse API keys for this extension",

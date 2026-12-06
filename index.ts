@@ -53,10 +53,16 @@ export default async function (pi: ExtensionAPI) {
     state.config = loadConfig();
   }
 
-  if (state.config) {
-    console.log("📊 Langfuse: Tracing enabled →", state.config.host);
-  } else {
-    console.log("📊 Langfuse: Waiting for first-run setup");
+  // Informational only. stdout belongs to whoever consumes this process's output, and
+  // every `omp … --json` subcommand prints its data there: a banner written to stdout
+  // corrupts machine-readable output for any tool that shells out to omp and parses it.
+  // A terminal still shows the line; a pipe stays clean.
+  if (process.stdout.isTTY) {
+    if (state.config) {
+      console.log("📊 Langfuse: Tracing enabled →", state.config.host);
+    } else {
+      console.log("📊 Langfuse: Waiting for first-run setup");
+    }
   }
 
   pi.registerCommand("langfuse-setup", {

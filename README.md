@@ -1,6 +1,10 @@
 # omp-langfuse
 
+[![Latest release](https://img.shields.io/github/v/release/nathanpt/omp-langfuse?label=release)](https://github.com/nathanpt/omp-langfuse/releases) [![CI](https://img.shields.io/github/actions/workflow/status/nathanpt/omp-langfuse/ci.yml?label=CI)](https://github.com/nathanpt/omp-langfuse/actions) [![License](https://img.shields.io/github/license/nathanpt/omp-langfuse)](./LICENSE)
+
 Langfuse observability extension for **[OMP](https://omp.sh)** (oh-my-pi), the Pi fork.
+
+> Part of the [Langfuse plugin family](https://github.com/nathanpt/langfuse-plugins) — one tracing plugin per coding agent, sharing one set of conventions.
 
 Sends one complete **Langfuse trace per OMP agent run**:
 
