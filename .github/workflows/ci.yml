@@ -87,7 +87,7 @@ jobs:
     # Only on version tags. Belt-and-suspenders with the committed dist bundle:
     # CI is the source of truth for the build; the committed bundle keeps
     # `omp install github:...#tag` working without an asset fetch.
-    # Release notes are extracted from the hand-written docs/CHANGELOG.md.
+    # Release notes are extracted from the hand-written CHANGELOG.md.
     needs: [verify, build]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
@@ -101,7 +101,7 @@ jobs:
           name: dist-bundle
           path: dist
 
-      - name: Extract release notes from docs/CHANGELOG.md
+      - name: Extract release notes from CHANGELOG.md
         env:
           VERSION: ${{ github.ref_name }}
         run: |
@@ -111,12 +111,12 @@ jobs:
           node <<'NODESCRIPT'
             const fs = require("fs");
             const version = process.env.VERSION;
-            const src = fs.readFileSync("docs/CHANGELOG.md", "utf8");
+            const src = fs.readFileSync("CHANGELOG.md", "utf8");
             const lines = src.split(/\r?\n/);
             const header = "## [" + version + "]";
             const start = lines.findIndex(l => l.startsWith(header));
             if (start === -1) {
-              console.error('::error::No "## [' + version + ']" section found in docs/CHANGELOG.md');
+              console.error('::error::No "## [' + version + ']" section found in CHANGELOG.md');
               process.exit(1);
             }
             const body = [];

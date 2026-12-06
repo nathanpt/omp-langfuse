@@ -13,7 +13,7 @@ Sends one complete **Langfuse trace per OMP agent run**:
 - one **tool** observation per tool call (including failures)
 
 Ported from [`pi-langfuse`](https://github.com/gooyoung/pi-langfuse) (v1.5.6) and adapted for OMP's
-Bun runtime and its divergences from Pi. See [`CHANGELOG.md`](./docs/CHANGELOG.md) for release
+Bun runtime and its divergences from Pi. See [`CHANGELOG.md`](./CHANGELOG.md) for release
 history.
 
 > **Status:** v0.4.1 — installable as an OMP plugin via Git, with self-computed cost accurate for
@@ -313,7 +313,7 @@ src/
   constants.ts            config paths, limits, defaults
 test/                     unit tests (npm test)
 dist/index.js             COMMITTED pre-built bundle (what OMP loads from a Git-source install)
-docs/CHANGELOG.md         release history (source of truth for release notes)
+CHANGELOG.md              release history (source of truth for release notes)
 AGENTS.md                 operating manual for agents + the release workflow
 .github/workflows/ci.yml  CI: typecheck + test + build; releases on tag
 ```

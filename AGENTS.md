@@ -11,7 +11,7 @@ making changes or cutting a release.
 - **Distribution:** Git-only OMP plugin (`omp install github:nathanpt/omp-langfuse#vX.Y.Z`). npm is
   not supported by omp's install surface.
 - **CI:** `.github/workflows/ci.yml` — typecheck + tests + build on PRs/master; on `v*` tags it
-  builds `dist/index.js`, extracts the matching `docs/CHANGELOG.md` section, and creates the GitHub
+  builds `dist/index.js`, extracts the matching `CHANGELOG.md` section, and creates the GitHub
   Release.
 - **Shipped so far:** v0.1.0 (first usable), v0.2.0 (accurate cost via catalog + real GLM-5 rates),
   v0.3.0 (installable as a plugin), v0.3.1/v0.3.2 (CI), v0.3.3 (install docs), v0.3.4 (DeepSeek V4
@@ -68,7 +68,7 @@ queryable in Langfuse with zero dashboard setup.
 
 Ported from [pi-langfuse](https://github.com/gooyoung/pi-langfuse) v1.5.6 and adapted for OMP's Bun
 runtime. The design notes and audits live in `.docs/` (gitignored, local-only); the public docs are
-`docs/CHANGELOG.md`.
+`CHANGELOG.md`.
 
 ## Critical constraints (do not violate)
 
@@ -166,7 +166,7 @@ src/
   state.ts, capture-policy.ts, redaction.ts, source-metadata.ts, utils.ts, types.ts, constants.ts
   commands.ts             /langfuse-* command handlers
 test/                     unit tests (npm test)
-docs/CHANGELOG.md         public changelog (single source of truth for release notes)
+CHANGELOG.md              public changelog (single source of truth for release notes)
 dist/index.js             COMMITTED bundle (what omp loads from a git-source install)
 .github/workflows/ci.yml  CI: typecheck + test + build, release on tag
 .docs/                    LOCAL-ONLY (gitignored): ROADMAP.md, DESIGN.md, audits
@@ -188,7 +188,7 @@ Determine the next version by the story's nature: patch (fix/CI/internal), minor
 non-breaking), or major (breaking change).
 
 1. **Bump version** in `package.json`: `"version": "X.Y.Z"`.
-2. **Add a CHANGELOG entry** in `docs/CHANGELOG.md`:
+2. **Add a CHANGELOG entry** in `CHANGELOG.md`:
    - New `## [X.Y.Z] - YYYY-MM-DD` section under `## [Unreleased]`, grouped by `### Added` /
      `### Changed` / `### Fixed` / `### Tests`. Write curated paragraphs, not commit-log dumps.
    - Update the compare link: change `[Unreleased]: …compare/vOLD...HEAD` to
@@ -196,7 +196,7 @@ non-breaking), or major (breaking change).
 3. **Rebuild the bundle**: `npm run build`, then `git add dist/index.js` (it must match the source).
 4. **Verify locally**: `npm run typecheck && npm test` (and a live Langfuse run if trace/pricing
    code changed).
-5. **Commit** all of the above (`package.json`, `docs/CHANGELOG.md`, `dist/index.js`, any source).
+5. **Commit** all of the above (`package.json`, `CHANGELOG.md`, `dist/index.js`, any source).
    Also bump the install tag in `README.md` (`omp install github:nathanpt/omp-langfuse#vX.Y.Z`) and,
    if the story warrants, the `> **Status:**` line — these drift otherwise.
 6. **Tag**: `git tag -a vX.Y.Z -m "vX.Y.Z — <one-line headline>"`.
