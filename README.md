@@ -150,16 +150,18 @@ trusts host cost: cost is always recomputed from the populated token counts
 omp-langfuse resolves a per-token price per message with this precedence (first match wins):
 
 1. **user config override** (exact model id, case-insensitive) — `config.pricing`
-2. **bundled table** (exact id) — subscription/free-tier models the catalog zeroes
-3. **bundled table** (longest family prefix)
-4. **catalog rate** (`ctx.model.cost` from `@oh-my-pi/pi-catalog`, already $/Mtok) —
-   authoritative for paid models; used directly with no conversion
+2. **catalog rate** (`ctx.model.cost` from `@oh-my-pi/pi-catalog`, already $/Mtok) — used directly
+   with no conversion whenever it is non-zero: the catalog is re-read on every request, so it is
+   the maintained source of truth
+3. **bundled table** (exact id) — for what the catalog does not price: zeroed subscription
+   models, and generations that never receive the catalog rate (the advisor's)
+4. **bundled table** (longest family prefix) — an estimate for an id the table does not list
 5. none → cost is omitted, and a one-time warning is emitted per model
 
-Paid models (OpenAI, Anthropic, Google, DeepSeek, …) are priced automatically from the OMP model
-catalog at runtime — no bundled entries needed for them. The bundled table only covers models the
-catalog deliberately zeroes because they're billed via subscription (e.g. **Zhipu GLM-5.x**); those
-rates are researched from the provider's API listings. Rates are USD per 1,000,000 tokens.
+The bundled table is a snapshot of the catalog's first-party rates (Zhipu GLM, DeepSeek,
+Anthropic, OpenAI), so a model costs the same whichever step prices it. Add a `config.pricing`
+override when a provider re-prices a model the table has to cover. Rates are USD per 1,000,000
+tokens.
 
 ```jsonc
 {
