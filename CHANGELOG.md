@@ -7,6 +7,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **The redactor catches far more secrets and damages far less trace content.** On a frozen
+  snapshot of 77,886 real OMP session strings plus synthetic canaries, credential assignments
+  left unredacted went from 57% (738 of 1,304) to 0.1% (1), and harmless assignments wrongly
+  redacted from 7.9% (599 of 7,619) to 0.03% (2). What changed:
+  - Credential keys are judged by whole words instead of substrings. Counters and lookalikes
+    (`TOKENS=136`, `AUTHOR=Alice`, `PASSES=12`, `always-auth=true`) and type annotations
+    (`token: string`, `api_key = None`) stay readable, while `accessToken`, `clientSecret`,
+    `secretAccessKey` and `x-auth-token` are now caught.
+  - Assignments are read in every syntax — `KEY=value`, `key: value`, `"key": "value"`,
+    `'key' => 'value'`, `--password value` — quoted or not, keeping the key and whatever follows
+    (`token=abc op=login`, `?access_token=abc&limit=10`).
+  - More token formats: OpenAI legacy, DeepSeek, OpenRouter, xAI, Groq, Google, GitLab, PyPI,
+    Hugging Face, Stripe restricted and webhook keys, Slack bots and webhooks, Discord webhooks,
+    SendGrid, Mailgun, Telegram, Shopify, DigitalOcean, Zhipu, age and JWTs; URL passwords
+    (`postgres://app:secret@host`), credential query parameters, `mysql -p<password>` and PGP
+    private keys.
+  - A secret cut by payload truncation is still redacted — private keys and quoted values
+    included — and the `... [truncated]` marker is kept intact.
+
 ## [0.4.1] - 2026-11-18
 
 ### Changed

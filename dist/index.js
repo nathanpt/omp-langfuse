@@ -34665,25 +34665,198 @@ var DEFAULT_OPTIONS = {
   maxObjectKeys: 80,
   maxStringLength: 12e3
 };
-var SECRET_ASSIGNMENT_RE = /\b([A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASS|API[_-]?KEY|PRIVATE[_-]?KEY|AUTH|COOKIE)[A-Z0-9_]*)\s*=\s*([^\s"'`]+)/gi;
-var PRIVATE_KEY_RE = /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g;
-var BEARER_RE = /\bBearer\s+[A-Za-z0-9._~+/=-]{12,}/gi;
-var KNOWN_TOKEN_RE = /\b(?:sk-(?:lf|ant|proj|live|test)[A-Za-z0-9_-]*|pk-lf-[A-Za-z0-9_-]+|gh[pousr]_[A-Za-z0-9_]{20,}|npm_[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16})\b/g;
+var TRUNCATED = "... [truncated]";
+var SECRET_SUFFIX = /(?:secrets?|token|password|passwd|pwd|passphrase|(?:db|database|smtp|ssh|mysql|ftp)pass|credentials?|cookies?|bearer|jwt|authorization|apikey|(?:api|access|account|storage|private|signing|encryption|secret)key)$/;
+var AUTH_CONTEXT = /^(?:x|proxy|basic|digest|http|https|db|database|smtp|imap|ssh|mysql|postgres|redis|mongo|mongodb|git|npm|netrc|tls|ssl|kubernetes|docker|registry)$/;
+var PASS_CONTEXT = /^(?:db|database|smtp|imap|ssh|mysql|postgres|redis|mongo|ftp|sftp|vpn|sudo|root|admin|login)$/;
+var METRIC_TOKEN = /^(?:first|last|next|previous|prev|per|max|min|time|ttft|latency|cancellation|continuation)$/;
+var KEY_MODIFIER = /^(?:api|access|account|storage|private|signing|encryption|encrypt|secret|shared|master|license|service|jwt|session|client|admin)$/;
+var FLAG_WORD = /^(?:is|has|have|use|uses|used|using|with|without|no|not|enable|enabled|disable|disabled|allow|allowing|require|required|requires|need|needs|should|can|supports|supported|support|skip|skips|include|includes|exclude|excludes)$/;
+var KEY_FILLER = /^(?:v?\d+|value|val|string)$/;
+var KEY_HINT = /secret|token|pass|pwd|api|key|auth|cookie|credential|bearer|jwt/i;
+function keyWords(key) {
+  return key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").replace(/([A-Za-z])([0-9])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+}
+function secretKeyWord(key) {
+  if (!KEY_HINT.test(key)) return void 0;
+  const words = keyWords(key);
+  while (words.length > 1 && KEY_FILLER.test(words[words.length - 1])) words.pop();
+  const last = words[words.length - 1];
+  const before = words[words.length - 2];
+  if (!last || FLAG_WORD.test(words[0]) || words.includes("public")) return void 0;
+  if (last === "token" && before !== void 0 && METRIC_TOKEN.test(before)) return void 0;
+  const secret = SECRET_SUFFIX.test(last) || last === "auth" && (before === void 0 || AUTH_CONTEXT.test(before)) || last === "pass" && before !== void 0 && PASS_CONTEXT.test(before) || last === "key" && before !== void 0 && KEY_MODIFIER.test(before);
+  return secret ? last : void 0;
+}
+var PRIVATE_KEY_BLOCK = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/g;
+var PRIVATE_KEY_CUT = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]+/g;
+var KNOWN_TOKEN = new RegExp(
+  `\\b(?:${[
+    "sk-(?:ant|proj|or-v1|lf)-[A-Za-z0-9_-]{8,}",
+    // Anthropic, OpenAI projects, OpenRouter, Langfuse
+    "sk-[A-Za-z0-9]{20,}",
+    // OpenAI legacy, DeepSeek, Moonshot
+    "pk-lf-[A-Za-z0-9_-]+",
+    // Langfuse public key: harmless to hide, costly if the prefix ever hides a secret
+    "(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}",
+    // Stripe
+    "whsec_[A-Za-z0-9]{16,}",
+    // Stripe webhook signatures
+    "gh[pousr]_[A-Za-z0-9]{20,}",
+    // GitHub
+    "github_pat_[A-Za-z0-9_]{30,}",
+    // GitHub fine-grained
+    "glpat-[A-Za-z0-9_-]{16,}",
+    // GitLab
+    "npm_[A-Za-z0-9]{30,}",
+    // npm
+    "pypi-[A-Za-z0-9_-]{40,}",
+    // PyPI
+    "hf_[A-Za-z0-9]{30,}",
+    // Hugging Face
+    "gsk_[A-Za-z0-9]{30,}",
+    // Groq
+    "xai-[A-Za-z0-9]{20,}",
+    // xAI
+    "key-[0-9a-f]{32}",
+    // Mailgun
+    "shpat_[0-9a-f]{32}",
+    // Shopify
+    "dop_v1_[0-9a-f]{64}",
+    // DigitalOcean
+    "AKIA[0-9A-Z]{16}",
+    // AWS access key id
+    "AIza[0-9A-Za-z_-]{30,}",
+    // Google API
+    "ya29\\.[0-9A-Za-z_-]{20,}",
+    // Google OAuth access token
+    "1//[0-9A-Za-z_-]{40,}",
+    // Google OAuth refresh token
+    "xox[baprs]-[0-9A-Za-z-]{10,}",
+    // Slack
+    "SG\\.[0-9A-Za-z_-]{16,}\\.[0-9A-Za-z_-]{16,}",
+    // SendGrid
+    `hooks\\.slack\\.com/services/[^\\s"'?#]+`,
+    // Slack webhooks: the path is the secret
+    `discord(?:app)?\\.com/api/webhooks/[^\\s"'?#]+`,
+    // Discord webhooks
+    "AGE-SECRET-KEY-1[0-9A-Za-z_-]{20,}",
+    // age
+    "[0-9]{8,10}:[0-9A-Za-z_-]{35}",
+    // Telegram bots
+    "[0-9a-f]{32}\\.[0-9A-Za-z]{16}",
+    // Zhipu
+    "eyJ[0-9A-Za-z_-]{10,}(?:\\.[0-9A-Za-z_-]+){2}"
+    // JWTs
+  ].join("|")})`,
+  "g"
+);
+var BEARER = /\bBearer (?=[A-Za-z0-9._~+/=-]*[0-9._~+/=-])[A-Za-z0-9._~+/=-]{12,}/g;
+var BASIC = /\bBasic (?=[A-Za-z0-9+/=]*[0-9+/])[A-Za-z0-9+/]{16,}={0,2}/g;
+var USERINFO_PASSWORD = /\b([a-z][a-z0-9+.-]*:\/\/[^\s/:@"']*:)([^@\s'"]+)@/g;
+var USERINFO_PASSWORD_CUT = /\b([a-z][a-z0-9+.-]*:\/\/[^\s/:@"']*:)(?!\d{1,5}(?:\/|$))([^@\s'"]+)$/;
+var QUERY_SECRET = /([?&])([\w.-]*(?:key|sig|signature|token|secret|password|passwd|code)=)([^&\s"'#]+)/g;
+var QUERY_GENERIC = /(?:key|code)$/;
+var MYSQL_PASSWORD = /(\bmysql(?:dump|admin|show|slap)?\b[^\n|;&]*?\s-p)[^\s-][^\s"']*/g;
+var FLAG = /(?<![\w-])(--[A-Za-z][\w-]*)(\s+)(["']?)([^\s"']+)/g;
+var ASSIGNMENT = /(?<![\w$.-])(["']?)((?:--?)?[A-Za-z_][\w.-]*?)(\1)(\s*(?:=>|[:=])\s*)(["']?)/g;
+var VALUE_STOP = /[\s,;&)`\]"']/g;
+var NEXT_ASSIGNMENT = /[\s(&]{1,4}\(?\[?["']?-{0,2}[A-Za-z_][\w.-]*["']?\s*[:=]/y;
+var LITERAL_VALUE = /^(?:(?:string|str|number|int|integer|bool|boolean|bytes|float|double|long|char|any|unknown|object|none|null|undefined|true|false|list|dict|map|array|optional|required|readonly|default)|-?\d+\.\d+)$/;
+var SCHEME_WORD = /^(?:basic|digest|bearer|negotiate|ntlm|oauth2?)$/;
 var ABSOLUTE_PATH_RE = /(?:\/Users\/[^/\s]+|\/home\/[^/\s]+|\/private\/tmp|\/tmp|[A-Za-z]:\\Users\\[^\\\s]+)(?:[^\s"'`]*)/g;
-var SENSITIVE_FIELD_RE = /^(authorization|cookie|setcookie|xapikey|apikey|token|accesstoken|refreshtoken|secret|secretkey|password|passwd|privatekey)$/;
 function hashPath(path2) {
   return `[PATH_HASH:${createHash("sha256").update(path2).digest("hex").slice(0, 12)}]`;
 }
 function truncate(value, maxStringLength) {
-  return value.length > maxStringLength ? `${value.slice(0, maxStringLength)}... [truncated]` : value;
+  return value.length > maxStringLength ? `${value.slice(0, maxStringLength)}${TRUNCATED}` : value;
+}
+function closingQuote(text, from, quote) {
+  for (let i = from; i < text.length; i++) {
+    const c = text[i];
+    if (c === "\\") i++;
+    else if (c === quote) return i;
+    else if (c === "\n") return -1;
+  }
+  return -1;
+}
+function unquotedEnd(text, from, word) {
+  if (word === "authorization" || word === "cookie" || word === "cookies") {
+    const quote = text.indexOf('"', from);
+    const line2 = text.indexOf("\n", from);
+    if (quote !== -1 && (quote < line2 || line2 === -1)) return quote;
+    return line2 === -1 ? text.length : line2;
+  }
+  const newline = text.indexOf("\n", from);
+  const line = newline === -1 ? text.length : newline;
+  VALUE_STOP.lastIndex = from;
+  for (let stop = VALUE_STOP.exec(text); stop && stop.index < line; stop = VALUE_STOP.exec(text)) {
+    if (text[stop.index] === "]" && text.startsWith(REDACTED, stop.index + 1 - REDACTED.length)) continue;
+    if (text[stop.index] === " " || text[stop.index] === "	" || text[stop.index] === "&") {
+      NEXT_ASSIGNMENT.lastIndex = stop.index;
+      if (!NEXT_ASSIGNMENT.exec(text)) continue;
+    }
+    return stop.index;
+  }
+  return line;
+}
+function cookieValue(text, from, to) {
+  return text.slice(from, to).replace(/((?<![A-Za-z0-9_.-])(?!(?:Path|Domain|Expires|Max-Age|SameSite|Priority)=)[A-Za-z0-9_.-]+=)[^;\s"]*/g, `$1${REDACTED}`);
+}
+function redactAssignments(text) {
+  let out = "";
+  let copied = 0;
+  for (const m of text.matchAll(ASSIGNMENT)) {
+    const word = secretKeyWord(m[2]);
+    const start = m.index ?? 0;
+    if (!word || start < copied) continue;
+    const from = start + m[0].length;
+    const quote = m[5];
+    const close = quote ? closingQuote(text, from, quote) : -1;
+    const end = close === -1 ? unquotedEnd(text, quote ? from + 1 : from, word) : close;
+    if (end <= from) continue;
+    const unquoted = !quote && close === -1;
+    if (unquoted) {
+      VALUE_STOP.lastIndex = from;
+      const stop = VALUE_STOP.exec(text);
+      const head = text.slice(from, stop ? stop.index : text.length).toLowerCase();
+      if (LITERAL_VALUE.test(head) || word === "auth" && SCHEME_WORD.test(head)) continue;
+    } else if (close !== -1 && LITERAL_VALUE.test(text.slice(from, close).toLowerCase())) continue;
+    const value = unquoted && (word === "cookie" || word === "cookies") ? cookieValue(text, from, end) : REDACTED;
+    out += `${text.slice(copied, start)}${m[1]}${m[2]}${m[3]}${m[4]}${quote}${value}${close === -1 ? "" : quote}`;
+    copied = end + (close === -1 ? 0 : quote.length);
+  }
+  return out + text.slice(copied);
+}
+function redactFlags(text) {
+  return text.replace(
+    FLAG,
+    (m, flag2, gap, quote, value) => (
+      // `--auth basic` names a scheme, `--api-key abc` carries a credential
+      !secretKeyWord(flag2.slice(2)) || /^auth$/i.test(flag2.slice(2)) && SCHEME_WORD.test(value.toLowerCase()) ? m : `${flag2}${gap}${quote}${REDACTED}`
+    )
+  );
+}
+function redactUrls(text) {
+  const out = text.replace(MYSQL_PASSWORD, `$1${REDACTED}`).replace(USERINFO_PASSWORD, `$1${REDACTED}@`).replace(USERINFO_PASSWORD_CUT, `$1${REDACTED}`);
+  return out.replace(
+    QUERY_SECRET,
+    (m, lead, name, value) => QUERY_GENERIC.test(name) && value.length < 16 ? m : `${lead}${name}${REDACTED}`
+  );
+}
+function redactBody(text) {
+  const shaped = text.replace(PRIVATE_KEY_BLOCK, REDACTED).replace(PRIVATE_KEY_CUT, REDACTED).replace(BEARER, REDACTED).replace(BASIC, REDACTED).replace(KNOWN_TOKEN, REDACTED);
+  return redactFlags(redactAssignments(redactUrls(shaped))).replace(ABSOLUTE_PATH_RE, (path2) => {
+    const envSuffix = path2.match(/([/\\]\.env(?:\.[A-Za-z0-9_-]+)?)$/)?.[1];
+    return `${hashPath(envSuffix ? path2.slice(0, -envSuffix.length) : path2)}${envSuffix ?? ""}`;
+  });
 }
 function redactString(value, options = {}) {
   const merged = { ...DEFAULT_OPTIONS, ...options };
   const truncated = truncate(value, merged.maxStringLength);
-  return truncated.replace(PRIVATE_KEY_RE, REDACTED).replace(BEARER_RE, REDACTED).replace(KNOWN_TOKEN_RE, REDACTED).replace(SECRET_ASSIGNMENT_RE, (_match, key) => `${key}=${REDACTED}`).replace(ABSOLUTE_PATH_RE, (path2) => {
-    const envSuffix = path2.match(/([/\\]\.env(?:\.[A-Za-z0-9_-]+)?)$/)?.[1];
-    return `${hashPath(envSuffix ? path2.slice(0, -envSuffix.length) : path2)}${envSuffix ?? ""}`;
-  });
+  const body = truncated.endsWith(TRUNCATED) ? truncated.slice(0, -TRUNCATED.length) : truncated;
+  const redacted = redactBody(body);
+  return body === truncated ? redacted : `${redacted}${TRUNCATED}`;
 }
 function visit(value, options, depth, seen) {
   if (value === null || value === void 0 || typeof value === "number" || typeof value === "boolean") {
@@ -34725,8 +34898,10 @@ function visit(value, options, depth, seen) {
   const entries = Object.entries(value);
   const output = {};
   for (const [key, item] of entries.slice(0, options.maxObjectKeys)) {
-    const normalizedKey = key.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
-    output[key] = SENSITIVE_FIELD_RE.test(normalizedKey) ? REDACTED : visit(item, options, depth - 1, seen);
+    const word = secretKeyWord(key);
+    const name = typeof item === "string" ? item.trim().toLowerCase() : void 0;
+    const literal = name !== void 0 && (LITERAL_VALUE.test(name) || word === "auth" && SCHEME_WORD.test(name));
+    output[key] = word && !literal ? REDACTED : visit(item, options, depth - 1, seen);
   }
   if (entries.length > options.maxObjectKeys) {
     output.__truncatedKeys = entries.length - options.maxObjectKeys;

@@ -169,7 +169,7 @@ test/                     unit tests (npm test)
 CHANGELOG.md              public changelog (single source of truth for release notes)
 dist/index.js             COMMITTED bundle (what omp loads from a git-source install)
 .github/workflows/ci.yml  CI: typecheck + test + build, release on tag
-.docs/                    LOCAL-ONLY (gitignored): ROADMAP.md, DESIGN.md, audits
+.docs/                    LOCAL-ONLY (gitignored): ROADMAP.md, DESIGN.md, audits, eval-redaction/ (redaction grader)
 ```
 
 ## Release workflow
