@@ -5,7 +5,7 @@ making changes or cutting a release.
 
 ## Current state
 
-- **Version:** `0.5.0` (see `package.json` and `git describe --tags`); the duplicate-score upsert
+- **Version:** `0.5.1` (see `package.json` and `git describe --tags`); the duplicate-score upsert
   story is still pending
 - **Repo:** `git@github.com:nathanpt/omp-langfuse.git`, default branch `master`
 - **Distribution:** Git-only OMP plugin (`omp install github:nathanpt/omp-langfuse#vX.Y.Z`). npm is
@@ -18,7 +18,8 @@ making changes or cutting a release.
   rates), v0.4.0 (subagent traces: named `omp-agent:<taskId>`, grouped under the parent session,
   linked via `parent_trace_id`), v0.4.1 (shutdown flush fits OMP's 2 000 ms `session_shutdown`
   handler budget), v0.5.0 (redactor rewrite: whole-word credential keys, any assignment syntax,
-  more token formats, truncation-safe).
+  more token formats, truncation-safe), v0.5.1 (catalog rate wins over the bundled price table:
+  `glm-5.3-flash` was billed at 8.8x).
 - **Open (optional):** marketplace catalog repo; optional Langfuse CLI skill.
 
 > Update this block when you tag a release.
