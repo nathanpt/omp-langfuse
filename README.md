@@ -152,9 +152,12 @@ omp-langfuse resolves a per-token price per message with this precedence (first 
 1. **user config override** (exact model id, case-insensitive) — `config.pricing`
 2. **catalog rate** (`ctx.model.cost` from `@oh-my-pi/pi-catalog`, already $/Mtok) — used directly
    with no conversion whenever it is non-zero: the catalog is re-read on every request, so it is
-   the maintained source of truth
+   the maintained source of truth. Every generation is priced from **its own model's** catalog
+   rate: the session model's rate is captured at agent start, and any other model (the advisor's,
+   thinking suffixes included — `glm-5.2:high` resolves to the base model's rate) is resolved
+   through OMP's read-only models facade (`ctx.models.resolve`)
 3. **bundled table** (exact id) — for what the catalog does not price: zeroed subscription
-   models, and generations that never receive the catalog rate (the advisor's)
+   models, and models the registry does not know
 4. **bundled table** (longest family prefix) — an estimate for an id the table does not list
 5. none → cost is omitted, and a one-time warning is emitted per model
 

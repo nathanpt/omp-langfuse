@@ -6,6 +6,14 @@ export interface SessionRunState {
   currentModel: string;
   currentProvider: string;
   currentModelCost: Record<string, number> | undefined;
+  /**
+   * Resolves a model id (provider/id, bare id, thinking/routing suffix) to THAT
+   * model's catalog cost, via the OMP extension models facade (`ctx.models`).
+   * Lets any generation — the advisor's included — price from its own model's
+   * rate, even one the session never switched to. Undefined on hosts that
+   * predate the facade.
+   */
+  resolveModelCost: ((spec: string) => Record<string, number> | undefined) | undefined;
   agentState: AgentState | null;
   toolCallCount: number;
   errorCount: number;
@@ -32,6 +40,7 @@ function createSessionRunState(): SessionRunState {
     currentModel: "",
     currentProvider: "",
     currentModelCost: undefined,
+    resolveModelCost: undefined,
     agentState: null,
     toolCallCount: 0,
     errorCount: 0,
@@ -115,6 +124,13 @@ export const state = {
   },
   set currentModelCost(cost: Record<string, number> | undefined) {
     getSessionRunState().currentModelCost = cost;
+  },
+
+  get resolveModelCost() {
+    return getSessionRunState().resolveModelCost;
+  },
+  set resolveModelCost(resolve: ((spec: string) => Record<string, number> | undefined) | undefined) {
+    getSessionRunState().resolveModelCost = resolve;
   },
 
   get agentState() {

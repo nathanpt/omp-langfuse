@@ -7,6 +7,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- **Advisor generations are now priced from their own model's catalog rate.** Only the primary
+  session model's rate was ever captured (`ctx.model.cost` at agent start), so an advisor whose
+  model differs from the primary's fell through to the bundled table — and when the table has no
+  entry for it (e.g. `gpt-6.1-sol`), its cost went out omitted entirely: $78.82 of advisor-path
+  spend across 5 model pairs on 54,207 recorded requests priced at 0% accuracy. Every generation
+  now resolves its own model's rate through OMP's read-only models facade (`ctx.models.resolve`,
+  captured in `captureModel`; thinking/routing suffixes like `glm-5.2:high` resolve to the base
+  model's rate), and the primary's rate can no longer appear on any other model. Precedence is
+  unchanged — config override → own-model catalog rate → bundled exact → bundled family prefix —
+  and the replay grader reports the advisor path before → after: 0% → 100% accuracy, $78.82 → $0.
+
 ## [0.5.1] - 2026-12-08
 
 ### Fixed

@@ -49,9 +49,10 @@ Get to a working live probe in under two minutes.
    installed plugin is currently a symlink to this repo, so a plain `omp -p "…"` with no `-e`
    exercises the exact same bundle, single-loaded.
 5. **Default test model** is whatever OMP is configured to use (this machine: `zai/glm-5.2`).
-   Its rate comes from the catalog (`ctx.model.cost`); the bundled table in `src/pricing.ts`
-   only steps in when the catalog rate is zero or absent (advisor generations, zeroed
-   subscription models).
+   Its rate comes from the catalog (`ctx.model.cost`); every generation is priced from its own
+   model's catalog rate (other models resolve through OMP's models facade, `ctx.models.resolve`).
+   The bundled table in `src/pricing.ts` only steps in when the catalog rate is zero or absent
+   (zeroed subscription models, models the registry does not know).
 
 For a full trace audit (multi-turn, multi-tool, with an intentional failure), see **Verification**
 below.
@@ -93,7 +94,11 @@ runtime. The design notes and audits live in `.docs/` (gitignored, local-only); 
 4. **Cost is self-computed from token usage × a resolved price** (`src/pricing.ts`), never from host
    `usage.cost`. Price resolution precedence: config override → catalog rate (`ctx.model.cost`,
    already $/Mtok — **do not unit-convert it**, there was a historical off-by-1e6 bug here) →
-   bundled exact → bundled family prefix. The catalog must win: a stale table entry once priced
+   bundled exact → bundled family prefix. Every generation is priced from **its own model's**
+   catalog rate: the primary's is captured from `ctx.model.cost` at agent start, and any other
+   model (the advisor's, suffixes included) resolves through OMP's read-only models facade
+   (`ctx.models.resolve`, stored in `state.resolveModelCost` by `captureModel`) — never another
+   model's rate. The catalog must win: a stale table entry once priced
    `glm-5.3-flash` at 9x. The table mirrors the catalog's first-party rates (see
    `.docs/eval-pricing/` for the replay grader).
 
@@ -126,10 +131,10 @@ Unit tests are not enough for trace-path changes. Verify against a real Langfuse
    omp -p "use bash to run: echo hi && then run: wc -l package.json" --config /tmp/advisor.yml
    ```
    Then assert on the latest trace: ≥1 `llm-generation:advisor` with `metadata.role` and its true
-   model (not the primary's), non-empty `usageDetails` + `costDetails` priced from the bundled
-   table (the advisor's model rarely equals the primary's, so it gets no catalog rate), and the
-   three `advisor_*` scores. An advisor call still streaming at `agent_end` closes
-   empty — a known accepted gap, not a regression.
+   model (not the primary's), non-empty `usageDetails` + `costDetails` priced from that model's
+   own catalog rate (resolved through OMP's models facade — the primary's rate must never land
+   on a different model), and the three `advisor_*` scores. An advisor call still streaming at
+   `agent_end` closes empty — a known accepted gap, not a regression.
 
 ### Reading traces back through the API (read this before trusting a number)
 

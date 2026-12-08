@@ -27,20 +27,19 @@ import type { GenerationRole } from "../role.js";
  * Never trusts host `usage.cost` (zeroed for subscription models). Returns undefined
  * when no price resolves for the model (warns once).
  *
- * The catalog (registry) rate describes the primary's current model; pass
- * `useRegistryRate = false` for any generation whose model may differ (e.g. the
- * advisor's), so the primary's rate cannot leak onto another model.
+ * The catalog rate is resolved for THIS generation's own model (`catalogRateFor`),
+ * so an advisor generation whose model differs from the primary's is priced from
+ * its own model's rate — never the primary's.
  */
 export function computeGenerationCost(
   message: Record<string, unknown>,
   modelId: string,
-  useRegistryRate = true,
 ): Record<string, number> | undefined {
   const usage = extractUsage({ message });
   if (!usage) {
     return undefined;
   }
-  const price = resolvePrice(modelId, state.config?.pricing, useRegistryRate ? state.currentModelCost : undefined);
+  const price = resolvePrice(modelId, state.config?.pricing, catalogRateFor(modelId));
   if (!price) {
     warnOnceNoPrice(modelId);
     return undefined;
@@ -53,6 +52,24 @@ export function computeGenerationCost(
     cacheWrite: cost.cacheWrite,
     total: cost.total,
   };
+}
+
+/**
+ * The catalog rate that belongs to THIS model id — never another model's.
+ * Exact match with the session's current model uses the rate captured from
+ * `ctx.model.cost` at agent start; anything else resolves through OMP's models
+ * facade (`ctx.models.resolve`, which accepts provider/id, bare ids, and
+ * thinking/routing suffixes like `glm-5.2:high` and answers with the base
+ * model's cost). Undefined when the model is unknown to the registry or the
+ * facade is unavailable (older hosts) — resolvePrice then falls through to the
+ * bundled table rather than risking a mismatched rate.
+ */
+export function catalogRateFor(modelId: string): Record<string, number> | undefined {
+  const id = modelId.trim().toLowerCase();
+  if (id && id === state.currentModel.trim().toLowerCase()) {
+    return state.currentModelCost;
+  }
+  return state.resolveModelCost?.(modelId);
 }
 
 /**
@@ -239,8 +256,7 @@ export async function finishGenerationFromMessage(event: Record<string, unknown>
 
   const usageDetails = extractUsage({ ...event, message });
   const model = String(message.model ?? event.model ?? state.currentModel ?? "");
-  const useRegistryRate = model.trim().toLowerCase() === state.currentModel.trim().toLowerCase();
-  const costDetails = computeGenerationCost(message, model, useRegistryRate);
+  const costDetails = computeGenerationCost(message, model);
   const modelParameters = extractModelParameters(getProviderPayload(event)) ?? generation.modelParameters;
   const update: ObservationUpdate = {
     output,
@@ -271,8 +287,7 @@ export async function createFallbackGenerationFromTurn(event: Record<string, unk
   try {
     const usageDetails = extractUsage({ ...event, message });
     const model = String(message.model ?? event.model ?? state.currentModel ?? "");
-    const useRegistryRate = model.trim().toLowerCase() === state.currentModel.trim().toLowerCase();
-    const costDetails = computeGenerationCost(message, model, useRegistryRate);
+    const costDetails = computeGenerationCost(message, model);
     const modelParameters = extractModelParameters(getProviderPayload(event));
     const captured = applyCapturePolicy(
       {
