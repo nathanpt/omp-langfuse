@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
 ### Changed
 - **The redactor catches far more secrets and damages far less trace content.** On a frozen
   snapshot of 77,886 real OMP session strings plus synthetic canaries, credential assignments
@@ -181,7 +183,8 @@ First usable release. Ported from
 - 43 unit tests. Live trace audit verified generation usage/cost, tool error flagging, and all
   trace-level scores on a multi-turn, multi-tool run against `glm-5.2`.
 
-[Unreleased]: https://github.com/nathanpt/omp-langfuse/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/nathanpt/omp-langfuse/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/nathanpt/omp-langfuse/releases/tag/v0.5.0
 [0.4.1]: https://github.com/nathanpt/omp-langfuse/releases/tag/v0.4.1
 [0.4.0]: https://github.com/nathanpt/omp-langfuse/releases/tag/v0.4.0
 [0.3.4]: https://github.com/nathanpt/omp-langfuse/releases/tag/v0.3.4
