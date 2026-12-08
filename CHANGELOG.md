@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-08
+
 ### Fixed
 - **Cost no longer over-reports on models the OMP catalog prices cheaper than the bundled
   family estimate.** The catalog rate now wins over the bundled table (config override →
@@ -192,7 +194,8 @@ First usable release. Ported from
 - 43 unit tests. Live trace audit verified generation usage/cost, tool error flagging, and all
   trace-level scores on a multi-turn, multi-tool run against `glm-5.2`.
 
-[Unreleased]: https://github.com/nathanpt/omp-langfuse/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/nathanpt/omp-langfuse/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/nathanpt/omp-langfuse/releases/tag/v0.5.1
 [0.5.0]: https://github.com/nathanpt/omp-langfuse/releases/tag/v0.5.0
 [0.4.1]: https://github.com/nathanpt/omp-langfuse/releases/tag/v0.4.1
 [0.4.0]: https://github.com/nathanpt/omp-langfuse/releases/tag/v0.4.0
