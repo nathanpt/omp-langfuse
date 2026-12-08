@@ -18,7 +18,7 @@ Ported from [`pi-langfuse`](https://github.com/gooyoung/pi-langfuse) (v1.5.6) an
 Bun runtime and its divergences from Pi. See [`CHANGELOG.md`](./CHANGELOG.md) for release
 history.
 
-> **Status:** v0.5.1 — installable as an OMP plugin via Git, with self-computed cost accurate for
+> **Status:** v0.5.2 — installable as an OMP plugin via Git, with self-computed cost accurate for
 > paid models (via the OMP catalog) and for subscription models (researched rates), and subagent
 > traces named, grouped, and linked to their parent session, and a redactor that catches far more
 > secret formats while leaving counters and annotations readable. npm publish is not supported by
@@ -45,7 +45,7 @@ at runtime — bun is only needed for the install step itself.
 **Install from GitHub:**
 
 ```bash
-omp install github:nathanpt/omp-langfuse#v0.5.1
+omp install github:nathanpt/omp-langfuse#v0.5.2
 ```
 
 (See the [releases](https://github.com/nathanpt/omp-langfuse/releases) page for the latest tag;

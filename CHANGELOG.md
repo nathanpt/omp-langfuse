@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-08
+
 ### Fixed
 - **Advisor generations are now priced from their own model's catalog rate.** Only the primary
   session model's rate was ever captured (`ctx.model.cost` at agent start), so an advisor whose
@@ -206,7 +208,8 @@ First usable release. Ported from
 - 43 unit tests. Live trace audit verified generation usage/cost, tool error flagging, and all
   trace-level scores on a multi-turn, multi-tool run against `glm-5.2`.
 
-[Unreleased]: https://github.com/nathanpt/omp-langfuse/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/nathanpt/omp-langfuse/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/nathanpt/omp-langfuse/releases/tag/v0.5.2
 [0.5.1]: https://github.com/nathanpt/omp-langfuse/releases/tag/v0.5.1
 [0.5.0]: https://github.com/nathanpt/omp-langfuse/releases/tag/v0.5.0
 [0.4.1]: https://github.com/nathanpt/omp-langfuse/releases/tag/v0.4.1
