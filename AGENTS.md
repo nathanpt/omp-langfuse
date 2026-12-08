@@ -5,8 +5,8 @@ making changes or cutting a release.
 
 ## Current state
 
-- **Version:** `0.4.1` (see `package.json` and `git describe --tags`); master is past the tag, with
-  the duplicate-score upsert story pending
+- **Version:** `0.5.0` (see `package.json` and `git describe --tags`); the duplicate-score upsert
+  story is still pending
 - **Repo:** `git@github.com:nathanpt/omp-langfuse.git`, default branch `master`
 - **Distribution:** Git-only OMP plugin (`omp install github:nathanpt/omp-langfuse#vX.Y.Z`). npm is
   not supported by omp's install surface.
@@ -17,7 +17,8 @@ making changes or cutting a release.
   v0.3.0 (installable as a plugin), v0.3.1/v0.3.2 (CI), v0.3.3 (install docs), v0.3.4 (DeepSeek V4
   rates), v0.4.0 (subagent traces: named `omp-agent:<taskId>`, grouped under the parent session,
   linked via `parent_trace_id`), v0.4.1 (shutdown flush fits OMP's 2 000 ms `session_shutdown`
-  handler budget).
+  handler budget), v0.5.0 (redactor rewrite: whole-word credential keys, any assignment syntax,
+  more token formats, truncation-safe).
 - **Open (optional):** marketplace catalog repo; optional Langfuse CLI skill.
 
 > Update this block when you tag a release.
@@ -169,7 +170,7 @@ test/                     unit tests (npm test)
 CHANGELOG.md              public changelog (single source of truth for release notes)
 dist/index.js             COMMITTED bundle (what omp loads from a git-source install)
 .github/workflows/ci.yml  CI: typecheck + test + build, release on tag
-.docs/                    LOCAL-ONLY (gitignored): ROADMAP.md, DESIGN.md, audits
+.docs/                    LOCAL-ONLY (gitignored): ROADMAP.md, DESIGN.md, audits, eval-redaction/ (redaction grader)
 ```
 
 ## Release workflow

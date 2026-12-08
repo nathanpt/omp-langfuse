@@ -18,10 +18,11 @@ Ported from [`pi-langfuse`](https://github.com/gooyoung/pi-langfuse) (v1.5.6) an
 Bun runtime and its divergences from Pi. See [`CHANGELOG.md`](./CHANGELOG.md) for release
 history.
 
-> **Status:** v0.4.1 — installable as an OMP plugin via Git, with self-computed cost accurate for
+> **Status:** v0.5.0 — installable as an OMP plugin via Git, with self-computed cost accurate for
 > paid models (via the OMP catalog) and for subscription models (researched rates), and subagent
-> traces named, grouped, and linked to their parent session. npm publish is
-> not supported by OMP's install surface, so Git is the distribution path.
+> traces named, grouped, and linked to their parent session, and a redactor that catches far more
+> secret formats while leaving counters and annotations readable. npm publish is not supported by
+> OMP's install surface, so Git is the distribution path.
 
 ## Install
 
@@ -44,7 +45,7 @@ at runtime — bun is only needed for the install step itself.
 **Install from GitHub:**
 
 ```bash
-omp install github:nathanpt/omp-langfuse#v0.4.1
+omp install github:nathanpt/omp-langfuse#v0.5.0
 ```
 
 (See the [releases](https://github.com/nathanpt/omp-langfuse/releases) page for the latest tag;
@@ -198,11 +199,19 @@ Accepts `1/true/yes/on` and `0/false/no/off`.
 
 Regardless of preset, all payloads are run through a redactor that scrubs:
 
-- API keys / tokens (`sk-lf-…`, `sk-ant-…`, `pk-lf-…`, GitHub tokens, npm tokens, AWS keys,
-  `Bearer …` headers)
-- private keys (`-----BEGIN … PRIVATE KEY-----`)
-- secret-looking assignments (`API_KEY=…`, `PASSWORD=…`, etc.)
-- sensitive object fields (`authorization`, `token`, `password`, `apikey`, …)
+- private keys (`-----BEGIN … PRIVATE KEY-----`, PGP included, also when JSON-escaped or cut by
+  truncation)
+- token formats: OpenAI, Anthropic, Langfuse, DeepSeek, OpenRouter, xAI, Groq, Google, GitHub,
+  GitLab, npm, PyPI, Hugging Face, Stripe, Slack, SendGrid, Mailgun, Telegram, Shopify,
+  DigitalOcean, Zhipu, AWS key ids, JWTs, age keys, Slack and Discord webhook URLs
+- `Bearer …` and `Basic …` credentials, `scheme://user:password@host` passwords, credential query
+  parameters (`?api_key=`, `?sig=`, …), `mysql -p<password>`, `--password <value>`
+- credential assignments in any syntax (`API_KEY=…`, `"client_secret": "…"`, `password: …`). The
+  key is judged by whole words, so counters and lookalikes (`TOKENS=`, `TOTAL_TOKENS`,
+  `AUTHOR=`, `PASSES=`, `always-auth`) and type annotations (`token: string`, `api_key = None`)
+  stay readable
+- credential-named object fields (`authorization`, `accessToken`, `clientSecret`, `password`,
+  `cookie`, …) under the same rule, so `tokenCount`, `publicKey` and `sessionId` are kept
 - local absolute paths (`/home/user/…`, `/Users/…`, `C:\Users\…`) — hashed, not the raw path
 
 Payloads are also size-limited (strings to 12 KB, tool payloads to 24 KB, depth 6, arrays 50 items,
