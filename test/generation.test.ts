@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  catalogRateFor,
+  computeGenerationCost,
   finishGenerationFromMessage,
   startGeneration,
 } from "../src/handlers/generation.ts";
@@ -168,7 +170,7 @@ test("primary message_end does not close an in-flight advisor generation", async
   assert.deepEqual(state.agentState?.pendingAdvisorGenerations, ["advisor-1"]);
 });
 
-test("registry rate applies only when the generation model matches the primary's", async () => {
+test("primary catalog rate prices its own model; a differing model without a resolver falls to the table", async () => {
   clearAllSessionStates();
   setCurrentSession("generation-test");
 
@@ -199,7 +201,7 @@ test("registry rate applies only when the generation model matches the primary's
   assert.ok(Math.abs((registry?.total ?? 0) - (100 * 99 + 20 * 99) / 1e6) < 1e-9);
 });
 
-test("registry rate does not leak onto an unknown advisor model", async () => {
+test("an unknown model is never priced at the primary's rate", async () => {
   clearAllSessionStates();
   setCurrentSession("generation-test");
 
@@ -216,4 +218,90 @@ test("registry rate does not leak onto an unknown advisor model", async () => {
   // Unmatched model: no bundled price and no registry leak — cost stays unset
   // (the warnOnceNoPrice correction path) instead of mispricing.
   assert.equal(root.children[0]?.updates.at(-1)?.costDetails, undefined);
+});
+
+test("a generation whose model differs from the primary's is priced at its own catalog rate", async () => {
+  clearAllSessionStates();
+  setCurrentSession("generation-test");
+
+  state.currentModel = "glm-5.2";
+  state.currentModelCost = { input: 1.4, output: 4.4 };
+  // Models facade: resolves the advisor's model (raw id, suffix included) to
+  // its own base-model cost; unknown ids answer undefined.
+  const resolvedSpecs: string[] = [];
+  state.resolveModelCost = (spec) => {
+    resolvedSpecs.push(spec);
+    return spec === "sol-9-beta:high" ? { input: 2, output: 8, cacheRead: 0.5, cacheWrite: 0 } : undefined;
+  };
+
+  // A model absent from the bundled tables, carrying a thinking suffix like the
+  // advisor overlay's `zai/glm-5.2:high`.
+  const cost = computeGenerationCost(
+    { role: "assistant", usage: { input: 1000, output: 500, cacheRead: 200 } },
+    "sol-9-beta:high",
+  );
+  assert.ok(cost);
+  // Its own rate (2 / 8 / 0.5), not the primary's (1.4 / 4.4 / 0).
+  const expected = (1000 * 2 + 500 * 8 + 200 * 0.5) / 1e6;
+  assert.ok(Math.abs(cost.total - expected) < 1e-12);
+  assert.notEqual(cost.total, (1000 * 1.4 + 500 * 4.4) / 1e6);
+
+  // The resolver is asked with the generation's raw model id — OMP's
+  // resolve() is suffix-tolerant and answers with the base model.
+  assert.deepEqual(resolvedSpecs, ["sol-9-beta:high"]);
+});
+
+test("a differing model is never priced at the primary's rate, even with a resolver miss", async () => {
+  clearAllSessionStates();
+  setCurrentSession("generation-test");
+
+  state.currentModel = "catalog-only-model";
+  state.currentModelCost = { input: 99, output: 99 };
+  state.resolveModelCost = () => undefined;
+
+  const cost = computeGenerationCost(
+    { role: "assistant", usage: { input: 1000, output: 500 } },
+    "totally-unknown-model",
+  );
+  // No table entry and no resolved rate: cost omitted, never the primary's 99/99.
+  assert.equal(cost, undefined);
+});
+
+test("config pricing override wins over a resolved catalog rate", async () => {
+  clearAllSessionStates();
+  setCurrentSession("generation-test");
+
+  state.currentModel = "glm-5.2";
+  state.currentModelCost = { input: 1.4, output: 4.4 };
+  state.resolveModelCost = () => ({ input: 2, output: 8 });
+  state.config = {
+    publicKey: "pk-test",
+    secretKey: "sk-test",
+    host: "http://localhost:3000",
+    pricing: { "sol-9-beta:high": { input: 1, output: 3 } },
+  } as typeof state.config;
+
+  const cost = computeGenerationCost(
+    { role: "assistant", usage: { input: 1000, output: 500 } },
+    "sol-9-beta:high",
+  );
+  assert.ok(cost);
+  assert.ok(Math.abs(cost.total - (1000 * 1 + 500 * 3) / 1e6) < 1e-12);
+  state.config = null;
+});
+
+test("catalogRateFor exact-matches the primary and resolves everything else", () => {
+  clearAllSessionStates();
+  setCurrentSession("generation-test");
+
+  state.currentModel = "glm-5.2";
+  state.currentModelCost = { input: 1.4, output: 4.4 };
+  state.resolveModelCost = (spec) => (spec === "openai/gpt-6.1-sol" ? { input: 2, output: 8 } : undefined);
+
+  assert.equal(catalogRateFor("GLM-5.2"), state.currentModelCost);
+  assert.deepEqual(catalogRateFor("openai/gpt-6.1-sol"), { input: 2, output: 8 });
+  assert.equal(catalogRateFor("never-seen-model"), undefined);
+  assert.equal(catalogRateFor(""), undefined);
+  state.resolveModelCost = undefined;
+  state.currentModelCost = undefined;
 });

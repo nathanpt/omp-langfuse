@@ -137,6 +137,18 @@ export default async function (pi: ExtensionAPI) {
   // OMP removed the `model_select` event, so the model is read from ctx.model at
   // agent start instead.)
   const captureModel = (ctx: any) => {
+    // The read-only models facade (ctx.models) resolves ANY session-known model
+    // id — provider/id, bare id, thinking/routing suffix — to that model,
+    // including ones the session never switched to (the advisor's). Captured as
+    // a narrow cost resolver so generation pricing can fetch each generation's
+    // OWN catalog rate instead of only the primary's.
+    const modelQuery = ctx?.models;
+    if (modelQuery && typeof modelQuery.resolve === "function") {
+      state.resolveModelCost = (spec: string) => {
+        const cost = modelQuery.resolve(spec)?.cost;
+        return cost && typeof cost === "object" ? (cost as Record<string, number>) : undefined;
+      };
+    }
     const model = ctx?.model;
     if (!model) {
       return;

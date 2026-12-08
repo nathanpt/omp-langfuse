@@ -33993,6 +33993,7 @@ function createSessionRunState() {
     currentModel: "",
     currentProvider: "",
     currentModelCost: void 0,
+    resolveModelCost: void 0,
     agentState: null,
     toolCallCount: 0,
     errorCount: 0,
@@ -34061,6 +34062,12 @@ var state = {
   },
   set currentModelCost(cost) {
     getSessionRunState().currentModelCost = cost;
+  },
+  get resolveModelCost() {
+    return getSessionRunState().resolveModelCost;
+  },
+  set resolveModelCost(resolve4) {
+    getSessionRunState().resolveModelCost = resolve4;
   },
   get agentState() {
     return getSessionRunState().agentState;
@@ -36516,12 +36523,12 @@ function readOtelRoleHint(_currentSessionId) {
 }
 
 // src/handlers/generation.ts
-function computeGenerationCost(message, modelId, useRegistryRate = true) {
+function computeGenerationCost(message, modelId) {
   const usage = extractUsage({ message });
   if (!usage) {
     return void 0;
   }
-  const price = resolvePrice(modelId, state.config?.pricing, useRegistryRate ? state.currentModelCost : void 0);
+  const price = resolvePrice(modelId, state.config?.pricing, catalogRateFor(modelId));
   if (!price) {
     warnOnceNoPrice(modelId);
     return void 0;
@@ -36534,6 +36541,13 @@ function computeGenerationCost(message, modelId, useRegistryRate = true) {
     cacheWrite: cost.cacheWrite,
     total: cost.total
   };
+}
+function catalogRateFor(modelId) {
+  const id = modelId.trim().toLowerCase();
+  if (id && id === state.currentModel.trim().toLowerCase()) {
+    return state.currentModelCost;
+  }
+  return state.resolveModelCost?.(modelId);
 }
 function getOpenGeneration(options) {
   if (state.isTracingDisabled || !state.agentState) {
@@ -36682,8 +36696,7 @@ async function finishGenerationFromMessage(event) {
   }
   const usageDetails = extractUsage({ ...event, message });
   const model = String(message.model ?? event.model ?? state.currentModel ?? "");
-  const useRegistryRate = model.trim().toLowerCase() === state.currentModel.trim().toLowerCase();
-  const costDetails = computeGenerationCost(message, model, useRegistryRate);
+  const costDetails = computeGenerationCost(message, model);
   const modelParameters = extractModelParameters(getProviderPayload(event)) ?? generation.modelParameters;
   const update = {
     output,
@@ -36711,8 +36724,7 @@ async function createFallbackGenerationFromTurn(event, message) {
   try {
     const usageDetails = extractUsage({ ...event, message });
     const model = String(message.model ?? event.model ?? state.currentModel ?? "");
-    const useRegistryRate = model.trim().toLowerCase() === state.currentModel.trim().toLowerCase();
-    const costDetails = computeGenerationCost(message, model, useRegistryRate);
+    const costDetails = computeGenerationCost(message, model);
     const modelParameters = extractModelParameters(getProviderPayload(event));
     const captured = applyCapturePolicy(
       {
@@ -36806,8 +36818,7 @@ async function reconcileAdvisorUsage() {
           }
           const usageDetails = extractUsage({ message });
           const model = String(message.model ?? gen.model ?? "");
-          const modelMatchesCurrent = model.trim().toLowerCase() === state.currentModel.trim().toLowerCase();
-          const costDetails = computeGenerationCost(message, model, modelMatchesCurrent);
+          const costDetails = computeGenerationCost(message, model);
           gen.observation.update({
             usageDetails,
             model: model || void 0,
@@ -36895,6 +36906,13 @@ async function index_default(pi) {
     });
   };
   const captureModel = (ctx) => {
+    const modelQuery = ctx?.models;
+    if (modelQuery && typeof modelQuery.resolve === "function") {
+      state.resolveModelCost = (spec) => {
+        const cost = modelQuery.resolve(spec)?.cost;
+        return cost && typeof cost === "object" ? cost : void 0;
+      };
+    }
     const model = ctx?.model;
     if (!model) {
       return;

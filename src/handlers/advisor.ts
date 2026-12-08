@@ -92,8 +92,7 @@ export async function reconcileAdvisorUsage(): Promise<void> {
 
           const usageDetails = extractUsage({ message });
           const model = String(message.model ?? gen.model ?? "");
-          const modelMatchesCurrent = model.trim().toLowerCase() === state.currentModel.trim().toLowerCase();
-          const costDetails = computeGenerationCost(message, model, modelMatchesCurrent);
+          const costDetails = computeGenerationCost(message, model);
 
           gen.observation
             .update({

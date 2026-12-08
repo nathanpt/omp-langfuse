@@ -83,6 +83,36 @@ function assistantRecord(model = "glm-5.2", input = 100, output = 20): string {
   });
 }
 
+test("reconciled advisor generations price from their own model's catalog rate", async () => {
+  clearAllSessionStates();
+  setCurrentSession("advisor-own-rate");
+  const { sessionFile, transcriptFile } = await makeTranscriptDir();
+  // Advisor model differs from the primary's and has no bundled table entry.
+  await writeFile(transcriptFile, `${assistantRecord("sol-9-beta:high")}\n`);
+  state.sessionFilePath = sessionFile;
+
+  const gen = makeAdvisorGeneration("adv-1");
+  state.agentState = makeAgentState(["adv-1"], [gen]);
+
+  // The primary's captured rate must not leak onto the advisor's model.
+  state.currentModel = "glm-5.2";
+  state.currentModelCost = { input: 1.4, output: 4.4 };
+  state.resolveModelCost = (spec) => (spec === "sol-9-beta:high" ? { input: 2, output: 8 } : undefined);
+
+  await reconcileAdvisorUsage();
+
+  const update = gen.observation.updates.at(-1);
+  assert.equal(update?.model, "sol-9-beta:high");
+  assert.equal(update?.metadata?.role, "advisor");
+  // (100 × $2 + 20 × $8) / 1M — its own rate, not the primary's 1.4/4.4.
+  assert.ok(Math.abs((update?.costDetails?.total ?? 0) - (100 * 2 + 20 * 8) / 1e6) < 1e-12);
+  assert.notEqual(update?.costDetails?.total, (100 * 1.4 + 20 * 4.4) / 1e6);
+  assert.ok(Math.abs(state.agentState?.advisorTotals.costUsd - (100 * 2 + 20 * 8) / 1e6) < 1e-12);
+
+  state.resolveModelCost = undefined;
+  state.currentModelCost = undefined;
+});
+
 test("reconcileAdvisorUsage closes pending advisor generations from transcript records", async () => {
   clearAllSessionStates();
   setCurrentSession("advisor-reconcile");
