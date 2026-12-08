@@ -7,6 +7,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- **Cost no longer over-reports on models the OMP catalog prices cheaper than the bundled
+  family estimate.** The catalog rate now wins over the bundled table (config override →
+  catalog rate → bundled exact → bundled family prefix). `glm-5.3-flash` had been billed at the
+  GLM-5 flagship rate — 8.8x its real price — on 34,688 recorded requests, $1,989 reported against
+  $227 actual. The bundled table is now a snapshot of the catalog's first-party rates (Zhipu
+  GLM, DeepSeek, Anthropic, OpenAI) and model ids are looked up without their provider path, so
+  a model costs the same whichever step prices it, including on the advisor path.
+
 ## [0.5.0] - 2026-12-08
 
 ### Changed

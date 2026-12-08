@@ -48,8 +48,9 @@ Get to a working live probe in under two minutes.
    installed plugin is currently a symlink to this repo, so a plain `omp -p "…"` with no `-e`
    exercises the exact same bundle, single-loaded.
 5. **Default test model** is whatever OMP is configured to use (this machine: `zai/glm-5.2`).
-   glm-5.2 is zeroed in the catalog (subscription); cost comes from the bundled GLM-5 rate
-   (`1.4 / 4.4 / 0.26` per Mtok) in `src/pricing.ts`.
+   Its rate comes from the catalog (`ctx.model.cost`); the bundled table in `src/pricing.ts`
+   only steps in when the catalog rate is zero or absent (advisor generations, zeroed
+   subscription models).
 
 For a full trace audit (multi-turn, multi-tool, with an intentional failure), see **Verification**
 below.
@@ -89,9 +90,11 @@ runtime. The design notes and audits live in `.docs/` (gitignored, local-only); 
    symlinks and needs no bun. The README documents this.
 
 4. **Cost is self-computed from token usage × a resolved price** (`src/pricing.ts`), never from host
-   `usage.cost`. Price resolution precedence: config override → bundled exact → bundled family prefix
-   → catalog rate (`ctx.model.cost`, already $/Mtok — **do not unit-convert it**, there was a
-   historical off-by-1e6 bug here).
+   `usage.cost`. Price resolution precedence: config override → catalog rate (`ctx.model.cost`,
+   already $/Mtok — **do not unit-convert it**, there was a historical off-by-1e6 bug here) →
+   bundled exact → bundled family prefix. The catalog must win: a stale table entry once priced
+   `glm-5.3-flash` at 9x. The table mirrors the catalog's first-party rates (see
+   `.docs/eval-pricing/` for the replay grader).
 
 ## Dev workflow
 
@@ -123,7 +126,8 @@ Unit tests are not enough for trace-path changes. Verify against a real Langfuse
    ```
    Then assert on the latest trace: ≥1 `llm-generation:advisor` with `metadata.role` and its true
    model (not the primary's), non-empty `usageDetails` + `costDetails` priced from the bundled
-   table, and the three `advisor_*` scores. An advisor call still streaming at `agent_end` closes
+   table (the advisor's model rarely equals the primary's, so it gets no catalog rate), and the
+   three `advisor_*` scores. An advisor call still streaming at `agent_end` closes
    empty — a known accepted gap, not a regression.
 
 ### Reading traces back through the API (read this before trusting a number)

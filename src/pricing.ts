@@ -1,24 +1,23 @@
 /**
  * Self-sourced per-token pricing + cost computation.
  *
- * OMP's host-reported `message.usage.cost` is computed from the model registry's
- * rates, which are zeroed for subscription / free-tier models (e.g. glm-5.2 returns
- * `cost.total = 0`). We therefore NEVER trust host cost: cost is always recomputed
- * from the populated token counts (`usage.{input,output,cacheRead,cacheWrite}`)
- * times a resolved per-token price.
+ * OMP's host-reported `message.usage.cost` is zeroed for subscription / free-tier auth, so it is
+ * never trusted: cost is always recomputed from the populated token counts
+ * (`usage.{input,output,cacheRead,cacheWrite}`) times a resolved per-token price.
  *
  * Price resolution (first match wins), per message model id:
  *   1. user config override (exact id)        — state.config.pricing
- *   2. bundled table (exact id)
- *   3. bundled table (longest family prefix)  — e.g. "glm-5.2" -> "glm"
- *   4. registry rate (ctx.model.cost)         — catalog entry, already $/Mtok;
- *                                              only when input+output non-zero
+ *   2. registry rate (ctx.model.cost)         — the OMP catalog entry, already $/Mtok;
+ *                                              the maintained source of truth, used whenever
+ *                                              it carries a paid rate
+ *   3. bundled table (exact id)               — for what the registry does not price: zeroed
+ *                                              subscription models, and generations that never
+ *                                              receive the registry rate (the advisor's)
+ *   4. bundled table (family prefix)          — estimate for an id the table does not list
  *   5. none -> omit cost, warn once per model
  *
- * The bundled table covers only models the host registry zeroes (subscription /
- * free-tier, e.g. Zhipu GLM-5.x) where external rates must be sourced by hand.
- * All paid models are priced accurately via step 4 from the OMP model catalog
- * (@oh-my-pi/pi-catalog), whose `cost` fields are documented as $/million tokens.
+ * The registry must win over the table: a table entry that outlives a provider price change
+ * otherwise overrides the catalog's current rate for every request on that model.
  *
  * Rates are USD per 1_000_000 tokens (how providers publish them); divided by
  * PRICE_PER_MILLION at compute time.
@@ -56,46 +55,66 @@ export interface UsageTokens {
 }
 
 /**
- * Bundled starter price table. USD per 1M tokens.
+ * Bundled price table. USD per 1M tokens.
  *
- * `_flag` entries are family-prefix matches (longest prefix wins). `cacheWrite` is
+ * A snapshot of the OMP model catalog's first-party rates (@oh-my-pi/pi-catalog 19.0.0, dated
+ * 2026-12), plus the DeepSeek V3 / R1 and GLM-4-32B rates it no longer lists. `cacheWrite` is
  * populated only where the provider publishes it (Anthropic); others use 0.
  *
- * Prices sourced from provider listings dated 2026-07 (deepseek-v4: 2026-08). Model pricing
- * drifts — the one-time "no price for model" warning + per-model config overrides are the
- * intended correction path.
+ * The catalog is re-read on every request it prices, so this table only matters where it is
+ * the sole source (see the resolution order above). Model pricing drifts — the one-time
+ * "no price for model" warning and the per-model config overrides are the correction path.
  */
 const BUNDLED_EXACT: Record<string, TokenPrice> = {
-  // DeepSeek (official API)
+  // Zhipu GLM (zai) — zeroed in the catalog under subscription auth
+  "glm-5.3-flash": f(0.15, 0.5, 0.03),
+  "glm-4.5-air": f(0.2, 1.1, 0.03),
+  "glm-4.5": f(0.6, 2.2, 0.11),
+  "glm-4.5v": f(0.6, 1.8, 0.11),
+  "glm-4.6": f(0.6, 2.2, 0.11),
+  "glm-4.6v": f(0.3, 0.9, 0.05),
+  "glm-4.7": f(0.6, 2.2, 0.11),
+  "glm-4.7-flashx": f(0.07, 0.4, 0.01),
+  "glm-5": f(1, 3.2, 0.2),
+  "glm-5-turbo": f(1.2, 4, 0.24),
+  "glm-5v-turbo": f(1.2, 4, 0.24),
+  "glm-5.1": f(1.4, 4.4, 0.26),
+  "glm-5.2": f(1.4, 4.4, 0.26),
+  "glm-5.3": f(1.4, 4.4, 0.26),
+  "glm-5.3-flashx": f(0.37, 1.25, 0.075),
+  "glm-4-32b": f(0.43, 1.74, 0.08), // no longer listed in the catalog
+  // DeepSeek — V4 at the 2026-12 catalog rates; V3 / R1 as last published
   "deepseek-v3": f(0.27, 1.1, 0.07),
   "deepseek-v3.1": f(0.27, 1.1, 0.07),
   "deepseek-chat": f(0.27, 1.1, 0.07),
   "deepseek-r1": f(0.55, 2.19, 0.14),
-  // DeepSeek V4 (2026-08-16 increase; now billed peak/off-peak by UTC hour —
-  // peak = 01:00-04:00 and 06:00-10:00 UTC, exactly 2x the off-peak rates).
-  // The table carries OFF-PEAK, DeepSeek's listed base tier (15 of 24 hours);
-  // override in config if you need peak accounting. These entries shadow the
-  // OMP catalog, which still carries the pre-increase flat rates
-  // (flash 0.14/0.28/0.0028, pro 0.435/0.87/0.003625).
-  "deepseek-v4-flash": f(0.22, 0.66, 0.007),
-  "deepseek-v4-pro": f(0.66, 1.98, 0.022),
-  // Zhipu GLM-4.6 (sourced from Deep Infra / OpenRouter listings)
-  "glm-4.6": f(0.43, 1.74, 0.08),
-  "glm-4-32b": f(0.43, 1.74, 0.08),
-  // Zhipu GLM-5.x (catalog zeroes these as subscription models; API rates
-  // sourced from Z.ai / bigmodel.cn listings, corroborated by the catalog's own
-  // coreweave GLM-5.1 entry). cacheWrite is not published for GLM (0).
-  "glm-5": f(1.4, 4.4, 0.26),
-  "glm-5.1": f(1.4, 4.4, 0.26),
-  "glm-5.2": f(1.4, 4.4, 0.26),
+  "deepseek-v4-flash": f(0.3, 1.2, 0.006),
+  "deepseek-v4-flash-vision-exp": f(0.3, 1.2, 0.006),
+  "deepseek-v4-pro": f(1.32, 3.96, 0.044),
+  "deepseek-flash": f(0.3, 1.2, 0.006),
   // Anthropic Claude
-  "claude-sonnet-4": f(3, 15, 0.3, 3.75),
+  "claude-3-5-haiku": f(1, 5, 0.1, 1.25),
+  "claude-haiku-4": f(1, 5, 0.1, 1.25),
+  "claude-haiku-4-5": f(1, 5, 0.1, 1.25),
+  "claude-haiku-4-5-20251001": f(1, 5, 0.1, 1.25),
+  "claude-haiku-5-5": f(0.1, 0.5, 0.01, 0.125),
   "claude-3-5-sonnet": f(3, 15, 0.3, 3.75),
   "claude-3-7-sonnet": f(3, 15, 0.3, 3.75),
-  "claude-haiku-4": f(1, 5, 0.1, 1.25),
-  "claude-3-5-haiku": f(1, 5, 0.1, 1.25),
-  "claude-opus-4": f(15, 75, 1.5, 18.75),
+  "claude-sonnet-4": f(3, 15, 0.3, 3.75),
+  "claude-sonnet-4-5": f(3, 15, 0.3, 3.75),
+  "claude-sonnet-4-5-20250929": f(3, 15, 0.3, 3.75),
+  "claude-sonnet-4-6": f(3, 15, 0.3, 3.75),
+  "claude-sonnet-5": f(2, 10, 0.2, 2.5),
+  "claude-sonnet-5-5": f(2, 10, 0.1, 2.5),
   "claude-3-opus": f(15, 75, 1.5, 18.75),
+  "claude-opus-4": f(15, 75, 1.5, 18.75),
+  "claude-opus-4-5": f(5, 25, 0.5, 6.25),
+  "claude-opus-4-5-20251101": f(5, 25, 0.5, 6.25),
+  "claude-opus-4-6": f(5, 25, 0.5, 6.25),
+  "claude-opus-4-7": f(5, 25, 0.5, 6.25),
+  "claude-opus-4-8": f(5, 25, 0.5, 6.25),
+  "claude-opus-5": f(5, 25, 0.5, 6.25),
+  "claude-opus-5-5": f(4, 20, 0.2, 5),
   // OpenAI
   "gpt-4.1": f(2, 8, 0.5),
   "gpt-4.1-mini": f(0.4, 1.6, 0.1),
@@ -103,20 +122,21 @@ const BUNDLED_EXACT: Record<string, TokenPrice> = {
   "gpt-4o": f(2.5, 10, 1.25),
   "gpt-4o-mini": f(0.15, 0.6, 0.075),
   "o3-mini": f(1.1, 4.4, 0.55),
-  "o4-mini": f(1.1, 4.4, 0.55),
+  "o4-mini": f(1.1, 4.4, 0.275),
 };
 
 /**
  * Family-prefix entries, checked longest-first after exact matches fail.
- * Used as *estimates* — override in config for accuracy.
+ * Used as *estimates* for ids the table does not list — override in config for accuracy.
  */
 const BUNDLED_FAMILY: Array<{ prefix: string; price: TokenPrice }> = [
-  // GLM-5.x family rate (current generation; GLM-4.6 has its own exact entry above).
+  // current flagship generation of each family
+  { prefix: "glm-5.3-flash", price: f(0.15, 0.5, 0.03) },
   { prefix: "glm", price: f(1.4, 4.4, 0.26) },
-  { prefix: "deepseek", price: f(0.27, 1.1, 0.07) },
+  { prefix: "deepseek", price: f(0.3, 1.2, 0.006) },
   { prefix: "claude-sonnet", price: f(3, 15, 0.3, 3.75) },
   { prefix: "claude-haiku", price: f(1, 5, 0.1, 1.25) },
-  { prefix: "claude-opus", price: f(15, 75, 1.5, 18.75) },
+  { prefix: "claude-opus", price: f(5, 25, 0.5, 6.25) },
 ];
 
 /** Construct a full TokenPrice from partial components (missing => 0). */
@@ -129,8 +149,14 @@ export const UNSET_MODELS = ["gpt-5", "gpt-5.1", "gpt-5.2", "gpt-5.5"];
 
 const warnedNoPrice = new Set<string>();
 
+/** Lower-cased model id without its provider path (`openai/gpt-4.1`, `org/deepseek-ai/x` -> `x`). */
 function normalizeModelId(modelId: string): string {
-  return (modelId || "").trim().toLowerCase();
+  const id = (modelId || "").trim().toLowerCase();
+  return id.slice(id.lastIndexOf("/") + 1);
+}
+
+function isPaid(rate: PriceOverride | undefined): rate is PriceOverride {
+  return (rate?.input ?? 0) > 0 && (rate?.output ?? 0) > 0;
 }
 
 /**
@@ -138,7 +164,7 @@ function normalizeModelId(modelId: string): string {
  *
  * @param modelId runtime model id (e.g. "glm-5.2")
  * @param overrides user config pricing map (exact id match, case-insensitive)
- * @param registryRate optional host `ctx.model.cost` (used only if all four fields non-zero)
+ * @param registryRate optional host `ctx.model.cost`; wins whenever input+output are non-zero
  */
 export function resolvePrice(
   modelId: string,
@@ -156,35 +182,24 @@ export function resolvePrice(
     return f(override.input ?? 0, override.output ?? 0, override.cacheRead ?? 0, override.cacheWrite ?? 0);
   }
 
-  // 2. bundled exact
+  // 2. registry rate — already $/Mtok (per the @oh-my-pi/pi-catalog Model.cost type def);
+  //    no unit conversion
+  if (isPaid(registryRate)) {
+    return f(registryRate.input ?? 0, registryRate.output ?? 0, registryRate.cacheRead ?? 0, registryRate.cacheWrite ?? 0);
+  }
+
+  // 3. bundled exact
   const exact = BUNDLED_EXACT[id];
   if (exact) {
     return exact;
   }
 
-  // 3. bundled family prefix (longest match first)
-  const familyMatch = BUNDLED_FAMILY
-    .filter((entry) => id.startsWith(entry.prefix))
-    .sort((a, b) => b.prefix.length - a.prefix.length)[0];
+  // 4. bundled family prefix (longest match first)
+  const familyMatch = BUNDLED_FAMILY.filter((entry) => id.startsWith(entry.prefix)).sort(
+    (a, b) => b.prefix.length - a.prefix.length,
+  )[0];
   if (familyMatch) {
     return familyMatch.price;
-  }
-
-  // 4. registry rate (ctx.model.cost is the OMP catalog entry, already $/Mtok —
-  //    per the @oh-my-pi/pi-catalog Model.cost type def). Use it directly; no
-  //    unit conversion. Only when input+output are non-zero (subscription / free
-  //    models are zeroed in the catalog and must be priced via the table above).
-  if (
-    registryRate &&
-    (registryRate.input ?? 0) > 0 &&
-    (registryRate.output ?? 0) > 0
-  ) {
-    return f(
-      registryRate.input ?? 0,
-      registryRate.output ?? 0,
-      registryRate.cacheRead ?? 0,
-      registryRate.cacheWrite ?? 0,
-    );
   }
 
   return undefined;

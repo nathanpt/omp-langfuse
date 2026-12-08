@@ -36316,36 +36316,56 @@ function finishTurnObservation(_event) {
 
 // src/pricing.ts
 var BUNDLED_EXACT = {
-  // DeepSeek (official API)
+  // Zhipu GLM (zai) — zeroed in the catalog under subscription auth
+  "glm-5.3-flash": f(0.15, 0.5, 0.03),
+  "glm-4.5-air": f(0.2, 1.1, 0.03),
+  "glm-4.5": f(0.6, 2.2, 0.11),
+  "glm-4.5v": f(0.6, 1.8, 0.11),
+  "glm-4.6": f(0.6, 2.2, 0.11),
+  "glm-4.6v": f(0.3, 0.9, 0.05),
+  "glm-4.7": f(0.6, 2.2, 0.11),
+  "glm-4.7-flashx": f(0.07, 0.4, 0.01),
+  "glm-5": f(1, 3.2, 0.2),
+  "glm-5-turbo": f(1.2, 4, 0.24),
+  "glm-5v-turbo": f(1.2, 4, 0.24),
+  "glm-5.1": f(1.4, 4.4, 0.26),
+  "glm-5.2": f(1.4, 4.4, 0.26),
+  "glm-5.3": f(1.4, 4.4, 0.26),
+  "glm-5.3-flashx": f(0.37, 1.25, 0.075),
+  "glm-4-32b": f(0.43, 1.74, 0.08),
+  // no longer listed in the catalog
+  // DeepSeek — V4 at the 2026-12 catalog rates; V3 / R1 as last published
   "deepseek-v3": f(0.27, 1.1, 0.07),
   "deepseek-v3.1": f(0.27, 1.1, 0.07),
   "deepseek-chat": f(0.27, 1.1, 0.07),
   "deepseek-r1": f(0.55, 2.19, 0.14),
-  // DeepSeek V4 (2026-08-16 increase; now billed peak/off-peak by UTC hour —
-  // peak = 01:00-04:00 and 06:00-10:00 UTC, exactly 2x the off-peak rates).
-  // The table carries OFF-PEAK, DeepSeek's listed base tier (15 of 24 hours);
-  // override in config if you need peak accounting. These entries shadow the
-  // OMP catalog, which still carries the pre-increase flat rates
-  // (flash 0.14/0.28/0.0028, pro 0.435/0.87/0.003625).
-  "deepseek-v4-flash": f(0.22, 0.66, 7e-3),
-  "deepseek-v4-pro": f(0.66, 1.98, 0.022),
-  // Zhipu GLM-4.6 (sourced from Deep Infra / OpenRouter listings)
-  "glm-4.6": f(0.43, 1.74, 0.08),
-  "glm-4-32b": f(0.43, 1.74, 0.08),
-  // Zhipu GLM-5.x (catalog zeroes these as subscription models; API rates
-  // sourced from Z.ai / bigmodel.cn listings, corroborated by the catalog's own
-  // coreweave GLM-5.1 entry). cacheWrite is not published for GLM (0).
-  "glm-5": f(1.4, 4.4, 0.26),
-  "glm-5.1": f(1.4, 4.4, 0.26),
-  "glm-5.2": f(1.4, 4.4, 0.26),
+  "deepseek-v4-flash": f(0.3, 1.2, 6e-3),
+  "deepseek-v4-flash-vision-exp": f(0.3, 1.2, 6e-3),
+  "deepseek-v4-pro": f(1.32, 3.96, 0.044),
+  "deepseek-flash": f(0.3, 1.2, 6e-3),
   // Anthropic Claude
-  "claude-sonnet-4": f(3, 15, 0.3, 3.75),
+  "claude-3-5-haiku": f(1, 5, 0.1, 1.25),
+  "claude-haiku-4": f(1, 5, 0.1, 1.25),
+  "claude-haiku-4-5": f(1, 5, 0.1, 1.25),
+  "claude-haiku-4-5-20251001": f(1, 5, 0.1, 1.25),
+  "claude-haiku-5-5": f(0.1, 0.5, 0.01, 0.125),
   "claude-3-5-sonnet": f(3, 15, 0.3, 3.75),
   "claude-3-7-sonnet": f(3, 15, 0.3, 3.75),
-  "claude-haiku-4": f(1, 5, 0.1, 1.25),
-  "claude-3-5-haiku": f(1, 5, 0.1, 1.25),
-  "claude-opus-4": f(15, 75, 1.5, 18.75),
+  "claude-sonnet-4": f(3, 15, 0.3, 3.75),
+  "claude-sonnet-4-5": f(3, 15, 0.3, 3.75),
+  "claude-sonnet-4-5-20250929": f(3, 15, 0.3, 3.75),
+  "claude-sonnet-4-6": f(3, 15, 0.3, 3.75),
+  "claude-sonnet-5": f(2, 10, 0.2, 2.5),
+  "claude-sonnet-5-5": f(2, 10, 0.1, 2.5),
   "claude-3-opus": f(15, 75, 1.5, 18.75),
+  "claude-opus-4": f(15, 75, 1.5, 18.75),
+  "claude-opus-4-5": f(5, 25, 0.5, 6.25),
+  "claude-opus-4-5-20251101": f(5, 25, 0.5, 6.25),
+  "claude-opus-4-6": f(5, 25, 0.5, 6.25),
+  "claude-opus-4-7": f(5, 25, 0.5, 6.25),
+  "claude-opus-4-8": f(5, 25, 0.5, 6.25),
+  "claude-opus-5": f(5, 25, 0.5, 6.25),
+  "claude-opus-5-5": f(4, 20, 0.2, 5),
   // OpenAI
   "gpt-4.1": f(2, 8, 0.5),
   "gpt-4.1-mini": f(0.4, 1.6, 0.1),
@@ -36353,22 +36373,27 @@ var BUNDLED_EXACT = {
   "gpt-4o": f(2.5, 10, 1.25),
   "gpt-4o-mini": f(0.15, 0.6, 0.075),
   "o3-mini": f(1.1, 4.4, 0.55),
-  "o4-mini": f(1.1, 4.4, 0.55)
+  "o4-mini": f(1.1, 4.4, 0.275)
 };
 var BUNDLED_FAMILY = [
-  // GLM-5.x family rate (current generation; GLM-4.6 has its own exact entry above).
+  // current flagship generation of each family
+  { prefix: "glm-5.3-flash", price: f(0.15, 0.5, 0.03) },
   { prefix: "glm", price: f(1.4, 4.4, 0.26) },
-  { prefix: "deepseek", price: f(0.27, 1.1, 0.07) },
+  { prefix: "deepseek", price: f(0.3, 1.2, 6e-3) },
   { prefix: "claude-sonnet", price: f(3, 15, 0.3, 3.75) },
   { prefix: "claude-haiku", price: f(1, 5, 0.1, 1.25) },
-  { prefix: "claude-opus", price: f(15, 75, 1.5, 18.75) }
+  { prefix: "claude-opus", price: f(5, 25, 0.5, 6.25) }
 ];
 function f(input, output, cacheRead = 0, cacheWrite = 0) {
   return { input, output, cacheRead, cacheWrite };
 }
 var warnedNoPrice = /* @__PURE__ */ new Set();
 function normalizeModelId(modelId) {
-  return (modelId || "").trim().toLowerCase();
+  const id = (modelId || "").trim().toLowerCase();
+  return id.slice(id.lastIndexOf("/") + 1);
+}
+function isPaid(rate) {
+  return (rate?.input ?? 0) > 0 && (rate?.output ?? 0) > 0;
 }
 function resolvePrice(modelId, overrides, registryRate) {
   const id = normalizeModelId(modelId);
@@ -36379,21 +36404,18 @@ function resolvePrice(modelId, overrides, registryRate) {
   if (override) {
     return f(override.input ?? 0, override.output ?? 0, override.cacheRead ?? 0, override.cacheWrite ?? 0);
   }
+  if (isPaid(registryRate)) {
+    return f(registryRate.input ?? 0, registryRate.output ?? 0, registryRate.cacheRead ?? 0, registryRate.cacheWrite ?? 0);
+  }
   const exact = BUNDLED_EXACT[id];
   if (exact) {
     return exact;
   }
-  const familyMatch = BUNDLED_FAMILY.filter((entry) => id.startsWith(entry.prefix)).sort((a, b) => b.prefix.length - a.prefix.length)[0];
+  const familyMatch = BUNDLED_FAMILY.filter((entry) => id.startsWith(entry.prefix)).sort(
+    (a, b) => b.prefix.length - a.prefix.length
+  )[0];
   if (familyMatch) {
     return familyMatch.price;
-  }
-  if (registryRate && (registryRate.input ?? 0) > 0 && (registryRate.output ?? 0) > 0) {
-    return f(
-      registryRate.input ?? 0,
-      registryRate.output ?? 0,
-      registryRate.cacheRead ?? 0,
-      registryRate.cacheWrite ?? 0
-    );
   }
   return void 0;
 }

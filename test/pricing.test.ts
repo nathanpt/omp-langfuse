@@ -32,46 +32,38 @@ test("resolvePrice matches GLM-5.x with the real Zhipu API rate", () => {
   assert.equal(price?.cacheRead, 0.26);
 });
 
-test("resolvePrice keeps the distinct GLM-4.6 rate for that generation", () => {
-  const price = resolvePrice("glm-4.6");
-  assert.equal(price?.input, 0.43);
-  assert.equal(price?.output, 1.74);
-  assert.equal(price?.cacheRead, 0.08);
+test("the bundled table mirrors the catalog's first-party rates", () => {
+  // GLM-5.x is zeroed in the catalog under subscription auth and the advisor never receives
+  // the registry rate: both paths fall back to these entries.
+  const flash = resolvePrice("glm-5.3-flash");
+  assert.equal(flash?.input, 0.15);
+  assert.equal(flash?.output, 0.5);
+  assert.equal(flash?.cacheRead, 0.03);
+  const glm = resolvePrice("glm-5.2");
+  assert.equal(glm?.input, 1.4);
+  assert.equal(glm?.output, 4.4);
+  assert.equal(glm?.cacheRead, 0.26);
+  const v4 = resolvePrice("deepseek-v4-flash");
+  assert.equal(v4?.input, 0.3);
+  assert.equal(v4?.output, 1.2);
+  assert.equal(v4?.cacheRead, 0.006);
 });
 
-test("resolvePrice bundles the post-2026-08-16 off-peak DeepSeek V4 rates", () => {
-  // DeepSeek moved to peak/off-peak tiers on 2026-08-16; the table carries
-  // the off-peak base tier. Peak is exactly 2x (documented in pricing.ts).
-  const flash = resolvePrice("deepseek-v4-flash");
-  assert.equal(flash?.input, 0.22);
-  assert.equal(flash?.output, 0.66);
-  assert.equal(flash?.cacheRead, 0.007);
-  assert.equal(flash?.cacheWrite, 0);
-  const pro = resolvePrice("deepseek-v4-pro");
-  assert.equal(pro?.input, 0.66);
-  assert.equal(pro?.output, 1.98);
-  assert.equal(pro?.cacheRead, 0.022);
+test("resolvePrice lets a paid registry rate win over the bundled table", () => {
+  // a table entry must not outlive a provider price change: the catalog is re-read on
+  // every request, the table is a snapshot
+  const flash = resolvePrice("glm-5.3-flash", undefined, { input: 0.11, output: 0.4, cacheRead: 0.02 });
+  assert.deepEqual(flash, { input: 0.11, output: 0.4, cacheRead: 0.02, cacheWrite: 0 });
+  const exact = resolvePrice("deepseek-v4-flash", undefined, { input: 0.14, output: 0.28 });
+  assert.equal(exact?.input, 0.14);
+  // ...but a user override still beats the registry
+  const override = resolvePrice("glm-5.3-flash", { "glm-5.3-flash": { input: 99, output: 99 } }, { input: 1, output: 1 });
+  assert.equal(override?.input, 99);
 });
 
-test("resolvePrice shadows the OMP catalog's stale pre-increase deepseek-v4 rates", () => {
-  // pi-catalog 16.3.0 still carries the old flat rates; the bundled exact
-  // entry must win so costs stop under-reporting after the increase.
-  const flash = resolvePrice("deepseek-v4-flash", undefined, {
-    input: 0.14,
-    output: 0.28,
-    cacheRead: 0.0028,
-    cacheWrite: 0,
-  });
-  assert.equal(flash?.input, 0.22);
-  assert.equal(flash?.output, 0.66);
-  const pro = resolvePrice("deepseek-v4-pro", undefined, {
-    input: 0.435,
-    output: 0.87,
-    cacheRead: 0.003625,
-    cacheWrite: 0,
-  });
-  assert.equal(pro?.input, 0.66);
-  assert.equal(pro?.output, 1.98);
+test("resolvePrice strips a provider path before looking the id up", () => {
+  assert.equal(resolvePrice("openai/gpt-4.1")?.input, 2);
+  assert.equal(resolvePrice("zai/glm-5.3-flash")?.output, 0.5);
 });
 
 test("resolvePrice uses the registry (catalog) rate directly — it is already $/Mtok", () => {
