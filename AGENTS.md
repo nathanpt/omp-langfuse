@@ -181,6 +181,7 @@ test/                     unit tests (npm test)
 CHANGELOG.md              public changelog (single source of truth for release notes)
 dist/index.js             COMMITTED bundle (what omp loads from a git-source install)
 .github/workflows/ci.yml  CI: typecheck + test + build, release on tag
+docs/                     public reference: tracing.md, pricing.md, privacy.md, troubleshooting.md, compatibility.md, assets/trace-waterfall.svg (README hero)
 .docs/                    LOCAL-ONLY (gitignored): ROADMAP.md, DESIGN.md, audits, eval-redaction/ (redaction grader)
 ```
 

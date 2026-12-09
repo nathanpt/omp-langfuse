@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" role="img" aria-labelledby="trace-waterfall-title trace-waterfall-desc">
+  <title id="trace-waterfall-title">One OMP run as one Langfuse trace</title>
+  <desc id="trace-waterfall-desc">Waterfall of a real 5.5 second OMP run: a root agent observation holding four turns, each with one priced generation and one bash tool call, the third of which is flagged as an error, followed by the trace scores.</desc>
+  <style>
+    svg { --paper:#f5f5f5; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580; --rule:rgba(45,49,66,0.12); --accent:#bf4520; --gen:rgba(45,49,66,0.60); --turn:rgba(45,49,66,0.08); }
+    @media (prefers-color-scheme: dark) {
+      svg { --paper:#2d3142; --ink:#f5f5f5; --muted:#bfc0c0; --soft:#949eb2; --rule:rgba(245,245,245,0.12); --accent:#f08a59; --gen:rgba(245,245,245,0.60); --turn:rgba(245,245,245,0.10); }
+    }
+    text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+    .paper { fill: var(--paper); }
+    .hair { stroke: var(--rule); stroke-width: 1; }
+    .eyebrow { fill: var(--soft); font-size: 8px; letter-spacing: 0.14em; }
+    .meta { fill: var(--muted); font-size: 9px; }
+    .name { fill: var(--ink); font-size: 10px; }
+    .note { fill: var(--muted); font-size: 9px; }
+    .err { fill: var(--accent); }
+    .b-agent { fill: var(--ink); }
+    .b-turn { fill: var(--turn); stroke: var(--muted); stroke-width: 0.8; }
+    .b-gen { fill: var(--gen); }
+    .b-tool { fill: var(--muted); }
+    .b-err { fill: var(--accent); }
+  </style>
+  <rect class="paper" width="900" height="400"/>
+  <text class="eyebrow" x="16" y="24">ONE OMP RUN = ONE LANGFUSE TRACE</text>
+  <text class="meta" x="864" y="24" text-anchor="end">glm-5.3-flash · 5.55 s · $0.0051 total</text>
+  <line class="hair" x1="184.0" y1="40" x2="184.0" y2="316"/>
+  <text class="eyebrow" x="184.0" y="332" text-anchor="middle">0s</text>
+  <line class="hair" x1="306.6" y1="40" x2="306.6" y2="316"/>
+  <text class="eyebrow" x="306.6" y="332" text-anchor="middle">1s</text>
+  <line class="hair" x1="429.2" y1="40" x2="429.2" y2="316"/>
+  <text class="eyebrow" x="429.2" y="332" text-anchor="middle">2s</text>
+  <line class="hair" x1="551.8" y1="40" x2="551.8" y2="316"/>
+  <text class="eyebrow" x="551.8" y="332" text-anchor="middle">3s</text>
+  <line class="hair" x1="674.4" y1="40" x2="674.4" y2="316"/>
+  <text class="eyebrow" x="674.4" y="332" text-anchor="middle">4s</text>
+  <line class="hair" x1="796.9" y1="40" x2="796.9" y2="316"/>
+  <text class="eyebrow" x="796.9" y="332" text-anchor="middle">5s</text>
+  <line class="hair" x1="16" y1="348" x2="864" y2="348"/>
+  <rect class="b-agent" x="184.0" y="40" width="680.0" height="12" rx="2"/>
+  <rect class="b-turn" x="187.8" y="64" width="250.0" height="12" rx="2"/>
+  <rect class="b-gen" x="190.3" y="88" width="240.6" height="12" rx="2"/>
+  <rect class="b-tool" x="430.6" y="112" width="6.6" height="12" rx="2"/>
+  <rect class="b-turn" x="439.4" y="136" width="120.7" height="12" rx="2"/>
+  <rect class="b-gen" x="440.1" y="160" width="118.3" height="12" rx="2"/>
+  <rect class="b-tool" x="558.3" y="184" width="3.0" height="12" rx="2"/>
+  <rect class="b-turn" x="561.2" y="208" width="149.9" height="12" rx="2"/>
+  <rect class="b-gen" x="561.9" y="232" width="147.8" height="12" rx="2"/>
+  <rect class="b-err" x="709.7" y="256" width="3.0" height="12" rx="2"/>
+  <rect class="b-turn" x="712.6" y="280" width="150.5" height="12" rx="2"/>
+  <rect class="b-gen" x="713.2" y="304" width="149.6" height="12" rx="2"/>
+  <text class="name" x="16" y="49">omp-agent</text>
+  <text class="name" x="28" y="73">turn 0</text>
+  <text class="note" x="445.8" y="73">2.04 s</text>
+  <text class="name" x="40" y="97">llm-generation</text>
+  <text class="note" x="438.9" y="97">$0.00313 · 20,727 tok</text>
+  <text class="name" x="40" y="121">bash</text>
+  <text class="note" x="445.3" y="121">54 ms</text>
+  <text class="name" x="28" y="145">turn 1</text>
+  <text class="note" x="568.1" y="145">0.99 s</text>
+  <text class="name" x="40" y="169">llm-generation</text>
+  <text class="note" x="566.4" y="169">$0.00064 · 20,748 tok</text>
+  <text class="name" x="40" y="193">bash</text>
+  <text class="note" x="567.9" y="193">13 ms</text>
+  <text class="name" x="28" y="217">turn 2</text>
+  <text class="note" x="719.1" y="217">1.22 s</text>
+  <text class="name" x="40" y="241">llm-generation</text>
+  <text class="note" x="717.8" y="241">$0.00064 · 20,767 tok</text>
+  <text class="name" x="40" y="265">bash</text>
+  <text class="note err" x="718.9" y="265">10 ms · level=ERROR</text>
+  <text class="name" x="28" y="289">turn 3</text>
+  <text class="note" x="704.6" y="289" text-anchor="end">1.23 s</text>
+  <text class="name" x="40" y="313">llm-generation</text>
+  <text class="note" x="705.2" y="313" text-anchor="end">$0.00065 · 20,819 tok</text>
+  <rect class="b-agent" x="96" y="356" width="10" height="10" rx="2"/>
+  <text class="eyebrow" x="112" y="364">AGENT</text>
+  <rect class="b-turn" x="196" y="356" width="10" height="10" rx="2"/>
+  <text class="eyebrow" x="212" y="364">TURN</text>
+  <rect class="b-gen" x="284" y="356" width="10" height="10" rx="2"/>
+  <text class="eyebrow" x="300" y="364">GENERATION</text>
+  <rect class="b-tool" x="404" y="356" width="10" height="10" rx="2"/>
+  <text class="eyebrow" x="420" y="364">TOOL</text>
+  <rect class="b-err" x="476" y="356" width="10" height="10" rx="2"/>
+  <text class="eyebrow" x="492" y="364">ERROR</text>
+  <text class="eyebrow" x="16" y="364">LEGEND</text>
+  <text class="eyebrow" x="864" y="364" text-anchor="end">REAL RUN · 2026-12-09 · OMP 19.4.9</text>
+  <text class="eyebrow" x="16" y="384">SCORES</text>
+  <text class="note" x="96" y="384">tool_call_count <tspan class="name">3</tspan></text>
+  <text class="note" x="215" y="384">turn_count <tspan class="name">4</tspan></text>
+  <text class="note" x="306" y="384">total_tool_errors <tspan class="name">1</tspan></text>
+  <text class="note" x="436" y="384">tool_success_rate <tspan class="name">0.67</tspan></text>
+  <text class="note" x="583" y="384">session_had_errors <tspan class="name">1</tspan></text>
+</svg>
