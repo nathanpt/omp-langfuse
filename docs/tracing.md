@@ -44,6 +44,15 @@ Environment=LANGFUSE_RELEASE=server-check-v2
 ExecStart=/usr/bin/omp -p "Check the server repo against upstream; open a PR if it is behind."
 ```
 
+```bash
+# crontab -e — Mondays at 04:00
+0 4 * * 1  cd /srv/server-repo && LANGFUSE_TRACING_ENVIRONMENT=scheduled /usr/bin/omp -p "Check this repo against upstream; open a PR if it is behind."
+```
+
+Use the absolute path to `omp` and `cd` into the repo: cron runs with a minimal `PATH` and starts in
+the user's home directory. Add `LANGFUSE_RELEASE=...` before the command the same way as the systemd
+unit.
+
 The UI's environment filter and the API's `environment` field then separate scheduled runs from
 interactive (`default`) ones. Valid names are lowercase letters, digits, `-`, and `_`, at most 40
 characters, and must not start with `langfuse`. `LANGFUSE_RELEASE` uses the same mechanism for
