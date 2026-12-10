@@ -34365,7 +34365,9 @@ function wrapObservation(observation, store, name, body, asType, parentObservati
       name,
       input: body?.input,
       sessionId: typeof metadata?.sessionId === "string" ? metadata.sessionId : state.currentSessionId || void 0,
-      metadata
+      metadata,
+      environment: store.environment,
+      release: store.release
     };
   }
   return {
@@ -34453,7 +34455,9 @@ async function fallbackToRestIngestion(rt, options = {}) {
         input: trace2.input,
         output: trace2.output,
         sessionId: trace2.sessionId,
-        metadata: trace2.metadata
+        metadata: trace2.metadata,
+        environment: trace2.environment,
+        release: trace2.release
       }
     }
   ];
@@ -34467,6 +34471,7 @@ async function fallbackToRestIngestion(rt, options = {}) {
       input: observation.input,
       output: observation.output,
       metadata: observation.metadata,
+      environment: trace2.environment,
       level: observation.level,
       statusMessage: observation.statusMessage,
       parentObservationId: observation.parentObservationId,
@@ -34515,6 +34520,12 @@ async function fallbackToRestIngestion(rt, options = {}) {
     debugLog(`\u{1F4CA} Langfuse: OTel trace ${trace2.id} was not visible; wrote fallback trace via REST ingestion`);
   }
 }
+function resolveTracingAttribution(env = process.env) {
+  return {
+    environment: env.LANGFUSE_TRACING_ENVIRONMENT || void 0,
+    release: env.LANGFUSE_RELEASE || void 0
+  };
+}
 async function getRuntime() {
   if (!state.config) {
     throw new Error("Langfuse config is not set");
@@ -34539,17 +34550,22 @@ async function getRuntime() {
       Promise.resolve().then(() => (init_dist3(), dist_exports2)),
       Promise.resolve().then(() => (init_dist4(), dist_exports3))
     ]);
+    const attribution = resolveTracingAttribution();
     const restFallback = {
       observations: [],
       observationById: /* @__PURE__ */ new Map(),
-      attempted: false
+      attempted: false,
+      environment: attribution.environment,
+      release: attribution.release
     };
     try {
       ensureOtelContextManager(context2, AsyncHooksContextManager);
       const spanProcessor = new LangfuseSpanProcessor2({
         publicKey: state.config.publicKey,
         secretKey: state.config.secretKey,
-        baseUrl: state.config.host
+        baseUrl: state.config.host,
+        ...attribution.environment ? { environment: attribution.environment } : {},
+        ...attribution.release ? { release: attribution.release } : {}
       });
       const tracerProvider = new BasicTracerProvider({ spanProcessors: [spanProcessor] });
       tracing.setLangfuseTracerProvider(tracerProvider);

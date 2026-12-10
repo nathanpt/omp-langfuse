@@ -37,6 +37,7 @@ Every trace also gets five scores — `tool_call_count`, `turn_count`, `total_to
 - **Cost OMP doesn't report.** OMP zeroes host `usage.cost` for subscription and free-tier models, so omp-langfuse never trusts it: every generation is priced from its own token counts and its own model's rate — your override first, then OMP's live catalog, then a bundled table. [How prices resolve →](docs/pricing.md)
 - **Advisor calls are told apart.** Advisor requests land as `llm-generation:advisor` with `metadata.role` and their true model, priced from that model's own rate, with `advisor_*` trace scores for per-role cost.
 - **Subagents stay attached.** `task` and eval subagent traces are named `omp-agent:<taskId>`, carry `parent_trace_id`, and share the parent run's Langfuse session — one session filter shows the whole tree.
+- **Scheduled runs keep their own environment.** Set `LANGFUSE_TRACING_ENVIRONMENT=scheduled` in a cron/systemd unit and those traces land in a separate Langfuse environment filter — same project and keys, no plugin config. [Environments →](docs/tracing.md#environments-and-releases)
 - **Secrets don't leave the machine.** Four privacy presets, and a redactor that scrubs private keys, provider API tokens, credential assignments in any syntax and local paths from every payload whatever the preset — while leaving counters like `TOTAL_TOKENS=` readable. [Presets and redaction →](docs/privacy.md)
 - **Self-hosted works.** OTel ingestion, with a REST fallback for instances where OTel alone doesn't materialize traces.
 

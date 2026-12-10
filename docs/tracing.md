@@ -27,6 +27,30 @@ Trace-level scores, attached at `agent_end`:
 
 Each failing tool observation also carries an observation-level `tool_is_error` score (1).
 
+## Environments and releases
+
+`omp-langfuse` does not choose the environment. It reads `LANGFUSE_TRACING_ENVIRONMENT` from the
+OMP process when the first trace is created and passes it to the Langfuse SDK, which attaches it to
+the trace and everything filed under it — observations, scores, and the session. Unset means
+`default`. This is the standard Langfuse SDK variable, so set it in the job's environment — a
+systemd unit, crontab entry, or wrapper — not in `~/.omp/agent/omp-langfuse/config.json`, which has
+no such key:
+
+```ini
+# weekly-maintenance.service
+[Service]
+Environment=LANGFUSE_TRACING_ENVIRONMENT=scheduled
+Environment=LANGFUSE_RELEASE=server-check-v2
+ExecStart=/usr/bin/omp -p "Check the server repo against upstream; open a PR if it is behind."
+```
+
+The UI's environment filter and the API's `environment` field then separate scheduled runs from
+interactive (`default`) ones. Valid names are lowercase letters, digits, `-`, and `_`, at most 40
+characters, and must not start with `langfuse`. `LANGFUSE_RELEASE` uses the same mechanism for
+workflow or prompt revisions and appears as the trace's release. Both values are carried by the
+REST fallback path as well, so a trace rescued after a failed OTel visibility check keeps its
+attribution.
+
 ## Subagents
 
 Traces from `task` and eval subagents are named `omp-agent:<taskId>` (e.g. `omp-agent:AlphaLane`),
