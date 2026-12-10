@@ -140,9 +140,9 @@ npm run build                              # esbuild bundle -> dist/index.js (co
 omp -e ./dist/index.js -p "your prompt"    # one-shot run without installing
 ```
 
-Project layout and release workflow: [AGENTS.md](./AGENTS.md). Release history:
-[CHANGELOG.md](./CHANGELOG.md). Ported from [`pi-langfuse`](https://github.com/gooyoung/pi-langfuse)
-v1.5.6 and adapted to OMP's Bun runtime.
+Layout: `index.ts` (entry), `src/handlers/` (trace path), `dist/index.js` (committed bundle).
+Release history: [CHANGELOG.md](./CHANGELOG.md). Ported from
+[`pi-langfuse`](https://github.com/gooyoung/pi-langfuse) v1.5.6 and adapted to OMP's Bun runtime.
 
 ## License
 

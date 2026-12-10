@@ -4,3 +4,6 @@ node_modules/
 
 # Local dev notes (design, roadmap, audits) — not shipped
 .docs/
+
+# Agent operating manual — kept per-checkout, not published
+AGENTS.md
