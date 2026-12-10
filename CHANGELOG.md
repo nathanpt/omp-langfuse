@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- **REST-fallback traces keep their Langfuse environment and release.** The fallback ingestion path
+  builds its `trace-create` and observation payloads by hand and omitted both fields, so a trace
+  rescued after a failed OTel visibility check landed in `default` even when the process ran with
+  `LANGFUSE_TRACING_ENVIRONMENT=scheduled`. The runtime now snapshots both variables once, passes
+  them to the span processor and the fallback store, and stamps them onto fallback trace and
+  observation events.
+
 ## [0.5.2] - 2026-12-08
 
 ### Fixed

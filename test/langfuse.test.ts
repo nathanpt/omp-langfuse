@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { __setRuntimeForTest, ensureOtelContextManager, forceShutdownRuntime } from "../src/langfuse.ts";
+import {
+  __setRuntimeForTest,
+  ensureOtelContextManager,
+  forceShutdownRuntime,
+  resolveTracingAttribution,
+} from "../src/langfuse.ts";
 import type { LangfuseRuntime } from "../src/types.js";
 
 import { BasicTracerProvider } from "@opentelemetry/sdk-trace-base";
@@ -118,11 +123,29 @@ test("force shutdown does not hang when Langfuse SDK shutdown stalls", async () 
   }
 });
 
-test("REST fallback calls Langfuse ingestion with its SDK receiver", async () => {
+test("tracing attribution snapshots the standard Langfuse environment variables", () => {
+  assert.deepEqual(
+    resolveTracingAttribution({
+      LANGFUSE_TRACING_ENVIRONMENT: "scheduled",
+      LANGFUSE_RELEASE: "check-v2",
+    }),
+    { environment: "scheduled", release: "check-v2" },
+  );
+  assert.deepEqual(resolveTracingAttribution({}), { environment: undefined, release: undefined });
+  assert.deepEqual(resolveTracingAttribution({ LANGFUSE_TRACING_ENVIRONMENT: "" }), {
+    environment: undefined,
+    release: undefined,
+  });
+});
+
+test("REST fallback calls Langfuse ingestion with its SDK receiver and attribution", async () => {
+  type FallbackBatchRequest = { batch: Array<{ type: string; body: Record<string, unknown> }> };
+  let batchRequest: FallbackBatchRequest | undefined;
   const ingestion = {
     called: false,
-    async batch(this: { called: boolean }, _request: unknown) {
+    async batch(this: { called: boolean }, request: FallbackBatchRequest) {
       this.called = true;
+      batchRequest = request;
       return {};
     },
   };
@@ -146,10 +169,22 @@ test("REST fallback calls Langfuse ingestion with its SDK receiver", async () =>
         id: "trace-uses-bound-batch",
         timestamp: new Date().toISOString(),
         name: "pi-agent",
+        environment: "scheduled",
+        release: "check-v2",
       },
-      observations: [],
+      observations: [
+        {
+          id: "observation-uses-bound-batch",
+          traceId: "trace-uses-bound-batch",
+          type: "SPAN",
+          name: "turn",
+          startTime: new Date().toISOString(),
+        },
+      ],
       observationById: new Map(),
       attempted: false,
+      environment: "scheduled",
+      release: "check-v2",
     },
   } satisfies LangfuseRuntime;
 
@@ -167,6 +202,11 @@ test("REST fallback calls Langfuse ingestion with its SDK receiver", async () =>
     await forceShutdownRuntime();
 
     assert.equal(ingestion.called, true);
+    const traceEvent = batchRequest?.batch.find((event) => event.type === "trace-create");
+    const observationEvent = batchRequest?.batch.find((event) => event.type === "span-create");
+    assert.equal(traceEvent?.body.environment, "scheduled");
+    assert.equal(traceEvent?.body.release, "check-v2");
+    assert.equal(observationEvent?.body.environment, "scheduled");
     assert.deepEqual(logs, []);
   } finally {
     __setRuntimeForTest(null);

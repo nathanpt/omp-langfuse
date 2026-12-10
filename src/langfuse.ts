@@ -28,6 +28,8 @@ interface RestFallbackTrace {
   output?: unknown;
   sessionId?: string;
   metadata?: Record<string, unknown>;
+  environment?: string;
+  release?: string;
 }
 
 interface RestFallbackObservation {
@@ -55,6 +57,9 @@ interface RestFallbackStore {
   observations: RestFallbackObservation[];
   observationById: Map<string, RestFallbackObservation>;
   attempted: boolean;
+  /** Snapshotted with the OTel span processor so both paths stamp the same attribution. */
+  environment?: string;
+  release?: string;
 }
 
 const OTEL_VISIBILITY_TIMEOUT_MS = 1_500;
@@ -242,6 +247,8 @@ function wrapObservation(
       input: body?.input,
       sessionId: typeof metadata?.sessionId === "string" ? metadata.sessionId : state.currentSessionId || undefined,
       metadata,
+      environment: store.environment,
+      release: store.release,
     };
   }
 
@@ -350,6 +357,8 @@ async function fallbackToRestIngestion(
         output: trace.output,
         sessionId: trace.sessionId,
         metadata: trace.metadata,
+        environment: trace.environment,
+        release: trace.release,
       },
     },
   ];
@@ -364,6 +373,7 @@ async function fallbackToRestIngestion(
       input: observation.input,
       output: observation.output,
       metadata: observation.metadata,
+      environment: trace.environment,
       level: observation.level,
       statusMessage: observation.statusMessage,
       parentObservationId: observation.parentObservationId,
@@ -419,6 +429,20 @@ async function fallbackToRestIngestion(
   }
 }
 
+/**
+ * Snapshot the standard Langfuse attribution once per runtime. The OTel span
+ * processor and the REST fallback must agree, and both must see the same values
+ * even if process.env changes during a long session.
+ */
+export function resolveTracingAttribution(
+  env: Record<string, string | undefined> = process.env,
+): { environment?: string; release?: string } {
+  return {
+    environment: env.LANGFUSE_TRACING_ENVIRONMENT || undefined,
+    release: env.LANGFUSE_RELEASE || undefined,
+  };
+}
+
 export async function getRuntime(): Promise<LangfuseRuntime> {
   if (!state.config) {
     throw new Error("Langfuse config is not set");
@@ -449,10 +473,16 @@ export async function getRuntime(): Promise<LangfuseRuntime> {
       import("@langfuse/client"),
     ]);
 
+    // Snapshot the standard Langfuse attribution once, so the OTel span processor
+    // and the REST fallback stamp the same environment/release even if process.env
+    // changes later in the run.
+    const attribution = resolveTracingAttribution();
     const restFallback: RestFallbackStore = {
       observations: [],
       observationById: new Map(),
       attempted: false,
+      environment: attribution.environment,
+      release: attribution.release,
     };
 
     try {
@@ -461,6 +491,8 @@ export async function getRuntime(): Promise<LangfuseRuntime> {
         publicKey: state.config.publicKey,
         secretKey: state.config.secretKey,
         baseUrl: state.config.host,
+        ...(attribution.environment ? { environment: attribution.environment } : {}),
+        ...(attribution.release ? { release: attribution.release } : {}),
       });
       const tracerProvider = new BasicTracerProvider({ spanProcessors: [spanProcessor] });
       tracing.setLangfuseTracerProvider(tracerProvider);
