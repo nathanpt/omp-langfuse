@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-10
+
 ### Fixed
 - **REST-fallback traces keep their Langfuse environment and release.** The fallback ingestion path
   builds its `trace-create` and observation payloads by hand and omitted both fields, so a trace
@@ -216,7 +218,8 @@ First usable release. Ported from
 - 43 unit tests. Live trace audit verified generation usage/cost, tool error flagging, and all
   trace-level scores on a multi-turn, multi-tool run against `glm-5.2`.
 
-[Unreleased]: https://github.com/nathanpt/omp-langfuse/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/nathanpt/omp-langfuse/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/nathanpt/omp-langfuse/releases/tag/v0.5.3
 [0.5.2]: https://github.com/nathanpt/omp-langfuse/releases/tag/v0.5.2
 [0.5.1]: https://github.com/nathanpt/omp-langfuse/releases/tag/v0.5.1
 [0.5.0]: https://github.com/nathanpt/omp-langfuse/releases/tag/v0.5.0

@@ -11,7 +11,7 @@
 </p>
 
 ```bash
-omp install github:nathanpt/omp-langfuse#v0.5.2
+omp install github:nathanpt/omp-langfuse#v0.5.3
 ```
 
 ![Waterfall of one real OMP run in Langfuse: a root agent observation holding four turns, each with a priced generation and a bash tool call, one of them flagged as an error, followed by the trace scores](docs/assets/trace-waterfall.svg)
@@ -47,7 +47,7 @@ GitHub-source installs run a bun-based step, so [`bun`](https://bun.sh) must be 
 
 ```bash
 curl -fsSL https://bun.sh/install | bash
-omp install github:nathanpt/omp-langfuse#v0.5.2
+omp install github:nathanpt/omp-langfuse#v0.5.3
 ```
 
 The bundle ships prebuilt, so nothing compiles at runtime — bun is only needed for the install step.
