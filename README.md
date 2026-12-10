@@ -30,7 +30,9 @@ One trace per run, shaped like the waterfall above:
 
 Every trace also gets five scores — `tool_call_count`, `turn_count`, `total_tool_errors`,
 `tool_success_rate`, `session_had_errors` — and repo metadata (`repo_identity`, `git_branch`,
-`git_commit`, …) so runs can be sliced by project. [Full reference →](docs/tracing.md)
+`git_commit`, …) so runs can be sliced by project. It lands in a Langfuse environment — `default`
+unless `LANGFUSE_TRACING_ENVIRONMENT` is set — and can carry `LANGFUSE_RELEASE` as its release.
+[Full reference →](docs/tracing.md)
 
 ## Why it's worth installing
 
